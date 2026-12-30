@@ -1,0 +1,37 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [release/update.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: Build
+        working-directory: windows
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+          GOTOOLCHAIN: local
+        run: go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o ../ShieldDesk.exe .
+      - name: Match signed hash
+        run: echo "$(jq -r .sha256 release/update.json)  ShieldDesk.exe" | sha256sum --check
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version release/update.json)"
+          cp apple/*.mobileconfig ShieldDesk-DNS.mobileconfig
+          gh release create "v$version" --target "$GITHUB_SHA" --title "ShieldDesk $version" --notes-file release/notes.md ShieldDesk.exe release/ShieldDesk.apk release/update.json ShieldDesk-DNS.mobileconfig
