@@ -22,7 +22,15 @@ func main() {
 	bg := flag.Bool("bg", false, "")
 	drill := flag.String("drill", "", "")
 	probe := flag.String("probe", "", "")
+	verify := flag.String("verify", "", "")
+	updated := flag.Bool("updated", false, "")
 	flag.Parse()
+	if *verify != "" {
+		if *verify == version {
+			os.Exit(42)
+		}
+		os.Exit(1)
+	}
 	if *probe != "" {
 		if filepath.Base(*probe) == "probe" {
 			probeChild(*probe)
@@ -36,7 +44,12 @@ func main() {
 	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "ShieldDesk")
 	os.MkdirAll(dir, 0o700)
 	session := filepath.Join(dir, "session")
-	if !onlyInstance() {
+	first := onlyInstance()
+	for i := 0; *updated && !first && i < 60; i++ {
+		time.Sleep(500 * time.Millisecond)
+		first = onlyInstance()
+	}
+	if !first {
 		if b, err := os.ReadFile(session); err == nil && !*bg {
 			openWindow(string(b))
 		}
@@ -74,6 +87,12 @@ func main() {
 		})
 	}
 	s.quit = quit
+	s.update = &Updater{s: s}
+	if *updated {
+		afterUpdate(store)
+	}
+	go s.update.run()
+	go guard.watchHarden(s)
 	go http.Serve(l, s)
 	if !*bg {
 		openWindow(link)
@@ -90,9 +109,10 @@ type server struct {
 	hmu        sync.Mutex
 	harden     map[string]any
 	class      *Class
+	update     *Updater
 }
 
-const version = "1.4.0"
+const version = "1.5.0"
 
 func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	same := func(a string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(s.pass)) == 1 }
@@ -209,6 +229,14 @@ func (s *server) do(act, id string, on bool) error {
 			return nil
 		}
 		return g.vault.restore(id)
+	case "update":
+		return s.update.install(true)
+	case "updatecheck":
+		return s.update.check()
+	case "autoupdate":
+		s.store.mu.Lock()
+		s.store.NoUpdate, s.store.dirty = !on, true
+		s.store.mu.Unlock()
 	case "export":
 		return g.export(id)
 	case "isolate":
@@ -255,7 +283,7 @@ func (s *server) do(act, id string, on bool) error {
 
 func (s *server) state() map[string]any {
 	auto := autostart()
-	class := s.class.state()
+	class, update := s.class.state(), s.update.status()
 	g := s.guard
 	g.mu.Lock()
 	m := map[string]any{"on": g.on, "dirs": g.dirs, "broken": g.broken, "canaries": len(g.canary), "frozen": append([]Frozen{}, g.frozen...), "drill": g.drill, "busy": g.busy, "out": g.out, "began": g.began.UnixMilli(), "autostart": auto}
@@ -265,6 +293,7 @@ func (s *server) state() map[string]any {
 	g.vault.mu.Unlock()
 	s.store.mu.Lock()
 	m["clipboard"] = s.store.Clipboard
+	m["autoupdate"], m["update"] = !s.store.NoUpdate, update
 	m["class"], m["devset"] = class, s.store.DevHash != ""
 	m["isolated"], m["walled"] = s.store.Isolated, len(s.store.Firewall)
 	m["events"] = append([]Event{}, s.store.Events...)

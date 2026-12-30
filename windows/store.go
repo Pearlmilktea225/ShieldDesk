@@ -38,6 +38,7 @@ type Store struct {
 	Allowed   map[string]bool   `json:"allowed"`
 	Startup   map[string]string `json:"startup"`
 	Firewall  map[string]string `json:"firewall"`
+	NoUpdate  bool              `json:"noupdate"`
 	DevSalt   string            `json:"devsalt"`
 	DevHash   string            `json:"devhash"`
 	Clipboard bool              `json:"clipboard"`

@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -126,5 +129,14 @@ func (g *Guard) selfCheck() []Check {
 	add("惡意網址名單", look == "blocked", "測試網址判定為惡意", map[bool]string{true: "連不上查詢服務，可能被網路擋住", false: "查詢正常，但測試網址沒有被判定為惡意"}[look == "error"])
 	_, err := leakRange("5BAA6")
 	add("外洩密碼查詢", err == nil, "可以連線", "連不上查詢服務，可能被網路擋住")
+	res, uerr := fetchUpdate("update.json", 15*time.Second)
+	if uerr == nil {
+		var m Manifest
+		if json.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&m) != nil || !m.valid() {
+			uerr = errors.New("更新資料的簽章不正確")
+		}
+		res.Body.Close()
+	}
+	add("自動更新", uerr == nil, "可以連線，簽章正確", fmt.Sprint(uerr))
 	return out
 }

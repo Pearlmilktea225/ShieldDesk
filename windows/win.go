@@ -304,5 +304,9 @@ func openWindow(url string) {
 
 func onlyInstance() bool {
 	r, _, err := pMutex.Call(0, 0, uintptr(unsafe.Pointer(w("Local\\ShieldDesk-7f31"))))
-	return r != 0 && err != syscall.ERROR_ALREADY_EXISTS
+	if r != 0 && err == syscall.ERROR_ALREADY_EXISTS {
+		syscall.CloseHandle(syscall.Handle(r))
+		return false
+	}
+	return r != 0
 }

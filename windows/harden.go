@@ -248,3 +248,37 @@ func lookupHost(host string) string {
 	}
 	return "clear"
 }
+
+var hardenNames = map[string]string{"realtime": "即時防毒", "firewall": "防火牆", "cfa": "受控資料夾存取", "net": "網路保護", "pua": "封鎖可能不需要的程式", "dns": "惡意網址過濾"}
+
+func turnedOff(old, now map[string]any) []string {
+	out := []string{}
+	for _, k := range []string{"realtime", "firewall", "cfa", "net", "pua"} {
+		a, ok1 := old[k].(bool)
+		b, ok2 := now[k].(bool)
+		if ok1 && ok2 && a && !b {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+func (g *Guard) watchHarden(s *server) {
+	for range time.Tick(15 * time.Minute) {
+		now := readHarden()
+		if len(now) < 3 {
+			continue
+		}
+		s.hmu.Lock()
+		old := s.harden
+		s.harden = now
+		s.hmu.Unlock()
+		for _, k := range turnedOff(old, now) {
+			level := "warn"
+			if k == "realtime" || k == "firewall" {
+				level = "high"
+			}
+			g.store.log(level, hardenNames[k]+"被關閉了", "木馬常會先關閉防護。不是你關的就立刻到「系統防護」重新開啟，並掃描電腦", "")
+		}
+	}
+}
