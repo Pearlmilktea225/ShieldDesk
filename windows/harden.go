@@ -1,0 +1,250 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const readScript = `$ErrorActionPreference='SilentlyContinue'
+[Console]::OutputEncoding=[Text.Encoding]::UTF8
+$s=Get-MpComputerStatus;$p=Get-MpPreference
+$f=@(Get-NetFirewallProfile|Where-Object{$_.Enabled -ne 1 -and "$($_.Enabled)" -ne 'True'}).Count
+$fa=@(Get-NetFirewallProfile).Count
+$u=(New-Object -ComObject Microsoft.Update.AutoUpdate).Results.LastInstallationSuccessDate
+$o=@{}
+if($s){$o.realtime=[bool]$s.RealTimeProtectionEnabled;$o.sigage=[int]$s.AntivirusSignatureAge}
+if($p){$o.cfa=[int]$p.EnableControlledFolderAccess -eq 1;$o.pua=[int]$p.PUAProtection -eq 1;$o.net=[int]$p.EnableNetworkProtection -eq 1}
+if($fa){$o.firewall=$f -eq 0}
+if($u){$o.updatedays=[int]((Get-Date).ToUniversalTime()-$u).TotalDays}
+$h=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced').HideFileExt
+$o.ext=$h -eq 0
+$o|ConvertTo-Json -Compress`
+
+func readHarden() map[string]any {
+	out := map[string]any{}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	c := hidden("powershell", "-NoProfile", "-NonInteractive", "-Command", readScript)
+	go func() {
+		<-ctx.Done()
+		if ctx.Err() == context.DeadlineExceeded && c.Process != nil {
+			c.Process.Kill()
+		}
+	}()
+	if b, err := c.Output(); err == nil {
+		json.Unmarshal(b, &out)
+	}
+	if on, known := filterActive(); known {
+		out["dns"] = on
+	}
+	return out
+}
+
+func filterActive() (bool, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	if _, err := net.DefaultResolver.LookupHost(ctx, "one.one.one.one"); err != nil {
+		return false, false
+	}
+	ips, _ := net.DefaultResolver.LookupHost(ctx, "malware.testcategory.com")
+	for _, ip := range ips {
+		if ip == "0.0.0.0" || ip == "::" {
+			return true, true
+		}
+	}
+	return false, true
+}
+
+func quote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+}
+
+func unsafePath(s string) bool {
+	return s == "" || strings.ContainsAny(s, "\u2018\u2019\u201a\u201b\u201c\u201d\u201e\"\r\n`")
+}
+
+func elevated(script string) error {
+	cmd := "$ErrorActionPreference='Stop'; $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-Command'," + quote("$ErrorActionPreference='Stop'; "+script) + "; exit $p.ExitCode"
+	if hidden("powershell", "-NoProfile", "-NonInteractive", "-Command", cmd).Run() != nil {
+		return errors.New("設定沒有變更。可能是沒有允許系統管理員權限，或被管理員原則限制")
+	}
+	return nil
+}
+
+func (g *Guard) isolate(on bool) error {
+	script := "Get-NetAdapter -Physical | Where-Object Status -eq Up | Disable-NetAdapter -Confirm:$false"
+	if !on {
+		script = "Get-NetAdapter -Physical | Where-Object Status -eq Disabled | Enable-NetAdapter -Confirm:$false"
+	}
+	if err := elevated(script); err != nil {
+		return err
+	}
+	g.store.mu.Lock()
+	g.store.Isolated, g.store.dirty = on, true
+	g.store.mu.Unlock()
+	if on {
+		g.store.log("warn", "已緊急斷網", "所有實體網路卡已停用", "")
+	} else {
+		g.store.log("info", "已恢復網路", "", "")
+	}
+	return nil
+}
+
+func (g *Guard) firewall(path string, on bool) error {
+	k := key(path)
+	g.store.mu.Lock()
+	rule := g.store.Firewall[k]
+	g.store.mu.Unlock()
+	if on {
+		known := false
+		g.mu.Lock()
+		for _, c := range g.conns {
+			known = known || key(c.Path) == k
+		}
+		g.mu.Unlock()
+		if !known || rule != "" || unsafePath(path) {
+			return errors.New("無法封鎖這個程式")
+		}
+		rule = "ShieldDesk-" + newID()
+		if err := elevated("New-NetFirewallRule -Name " + rule + " -DisplayName " + rule + " -Direction Outbound -Action Block -Program " + quote(path)); err != nil {
+			return err
+		}
+	} else {
+		if rule == "" {
+			return errors.New("這個程式沒有被封鎖")
+		}
+		if err := elevated("Remove-NetFirewallRule -Name " + rule); err != nil {
+			return err
+		}
+	}
+	g.store.mu.Lock()
+	if on {
+		g.store.Firewall[k] = rule
+	} else {
+		delete(g.store.Firewall, k)
+	}
+	g.store.dirty = true
+	g.store.mu.Unlock()
+	if on {
+		g.store.log("info", "已封鎖程式連線", filepath.Base(path), path)
+	} else {
+		g.store.log("info", "已解除連線封鎖", filepath.Base(path), path)
+	}
+	return nil
+}
+
+var leakBase = "https://api.pwnedpasswords.com/range/"
+
+func leakRange(prefix string) (string, error) {
+	if len(prefix) != 5 || strings.Trim(prefix, "0123456789ABCDEF") != "" {
+		return "", errors.New("格式錯誤")
+	}
+	r, err := http.NewRequest("GET", leakBase+prefix, nil)
+	if err != nil {
+		return "", err
+	}
+	r.Header.Set("Add-Padding", "true")
+	r.Header.Set("User-Agent", "ShieldDesk")
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(r)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil || res.StatusCode != 200 {
+		return "", errors.New("查詢失敗")
+	}
+	return string(b), nil
+}
+
+func fixes() map[string][2]string {
+	exe, _ := os.Executable()
+	q := quote(exe)
+	each := "Get-NetAdapter -Physical | Where-Object Status -eq Up | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex "
+	return map[string][2]string{
+		"realtime": {"Set-MpPreference -DisableRealtimeMonitoring $false", ""},
+		"sigage":   {"Update-MpSignature", ""},
+		"firewall": {"Set-NetFirewallProfile -All -Enabled True", ""},
+		"cfa":      {"Add-MpPreference -ControlledFolderAccessAllowedApplications " + q + "; Set-MpPreference -EnableControlledFolderAccess Enabled", "Set-MpPreference -EnableControlledFolderAccess Disabled"},
+		"pua":      {"Set-MpPreference -PUAProtection Enabled", "Set-MpPreference -PUAProtection Disabled"},
+		"net":      {"Set-MpPreference -EnableNetworkProtection Enabled", "Set-MpPreference -EnableNetworkProtection Disabled"},
+		"dns":      {each + "-ServerAddresses 1.1.1.2,1.0.0.2,2606:4700:4700::1112,2606:4700:4700::1002 }; Clear-DnsClientCache", each + "-ResetServerAddresses }; Clear-DnsClientCache"},
+	}
+}
+
+func applyFix(id string, on bool) error {
+	if id == "updatedays" {
+		return hidden("rundll32", "url.dll,FileProtocolHandler", "ms-settings:windowsupdate").Start()
+	}
+	if id == "startup" {
+		return hidden("rundll32", "url.dll,FileProtocolHandler", "ms-settings:startupapps").Start()
+	}
+	if id == "ext" {
+		v := "1"
+		if on {
+			v = "0"
+		}
+		return hidden("reg", "add", `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`, "/v", "HideFileExt", "/t", "REG_DWORD", "/d", v, "/f").Run()
+	}
+	f, ok := fixes()[id]
+	i := 1
+	if on {
+		i = 0
+	}
+	if !ok || f[i] == "" {
+		return errors.New("沒有這個設定")
+	}
+	if id == "cfa" && on && unsafePath(exePath()) {
+		return errors.New("請把程式移到名稱簡單的資料夾再試")
+	}
+	return elevated(f[i])
+}
+
+func exePath() string {
+	p, _ := os.Executable()
+	return p
+}
+
+var lookupBase = "https://security.cloudflare-dns.com/dns-query"
+
+func lookupHost(host string) string {
+	c := http.Client{Timeout: 8 * time.Second}
+	r, err := http.NewRequest("GET", lookupBase+"?type=A&name="+url.QueryEscape(host), nil)
+	if err != nil {
+		return "error"
+	}
+	r.Header.Set("Accept", "application/dns-json")
+	res, err := c.Do(r)
+	if err != nil {
+		return "error"
+	}
+	defer res.Body.Close()
+	var a struct {
+		Status int
+		Answer []struct{ Data string }
+	}
+	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&a) != nil {
+		return "error"
+	}
+	for _, x := range a.Answer {
+		if x.Data == "0.0.0.0" {
+			return "blocked"
+		}
+	}
+	if a.Status == 3 {
+		return "missing"
+	}
+	if a.Status != 0 {
+		return "error"
+	}
+	return "clear"
+}
