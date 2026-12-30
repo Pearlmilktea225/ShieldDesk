@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private static final String DNS = "security.cloudflare-dns.com";
     private Ui ui;
     private int turn;
+    private String fresh;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -38,6 +39,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        refresh();
+    }
+
+    private void refresh() {
         final int me = ++turn;
         if (ui.page.getChildCount() == 0) ui.text(ui.page, "正在檢查手機", 22, ui.ink, true);
         new Thread(new Runnable() {
@@ -45,10 +50,29 @@ public class MainActivity extends Activity {
             public void run() {
                 final List<Apps.Item> list = Apps.scan(MainActivity.this);
                 WatchJob.remember(MainActivity.this, list, false);
+                if (fresh == null) lookForUpdate();
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         if (me == turn && !isDestroyed()) draw(list);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void lookForUpdate() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String v = Updates.newer(MainActivity.this);
+                if (v == null) return;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isDestroyed() || fresh != null) return;
+                        fresh = v;
+                        refresh();
                     }
                 });
             }
@@ -118,6 +142,13 @@ public class MainActivity extends Activity {
         }
         if (bad + unsure > 0) ui.text(ui.page, "自己安裝的開發版或學校指定的 App 也會列出。不認識又無法解除安裝時，先在「裝置管理員應用程式」取消它的權限。", 13, ui.sub, false).setPadding(0, ui.dp(12), 0, 0);
         ui.section("其他");
+        LinearLayout u = ui.row("App 版本", fresh == null ? Updates.current(this) : "有新版本 " + fresh, fresh == null ? ui.sub : ui.amber, fresh == null ? "每天檢查一次更新。" : "下載 ShieldDesk.apk 後點開，直接覆蓋安裝。");
+        if (fresh != null) ui.action(ui.actions(u), "前往下載", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                go(new Intent(Intent.ACTION_VIEW, Uri.parse(Updates.PAGE)));
+            }
+        });
         ui.action(ui.actions(ui.row("Play 安全防護", "", ui.sub, "由 Google 比對惡意 App 名單。打開 Play 商店，點右上角頭像，選「Play 安全防護」。")), "打開 Play 商店", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
