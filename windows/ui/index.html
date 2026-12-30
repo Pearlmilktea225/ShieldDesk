@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>資安防護台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1e1f21);--side:light-dark(#f6f7f8,#18191b);--ink:light-dark(#1c1f23,#e6e7e9);--sub:light-dark(#626970,#9aa0a7);--line:light-dark(#dfe2e5,#34373b);--hover:light-dark(#eceef0,#292b2f);--red:light-dark(#b3261e,#f28b82);--amber:light-dark(#8a5a00,#e3b35c);--green:light-dark(#1b6e3c,#81c995);--link:light-dark(#1f5fa8,#8ab4f0)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-columns:204px minmax(0,1fr);background:var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI Variable Text","Segoe UI","Microsoft JhengHei UI","Noto Sans TC","Noto Sans CJK TC",sans-serif}
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 8px;overflow:auto}
+aside strong{font-size:14px;padding:0 12px 14px;font-weight:600}
+aside button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:7px 12px;border-radius:4px;min-height:34px}
+aside button:hover{background:var(--hover)}
+aside button[aria-current]{font-weight:600;background:var(--hover)}
+aside svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--sub)}
+aside em{margin-left:auto;font-style:normal;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+aside footer{margin-top:auto;padding:12px;font-size:12px;color:var(--sub)}
+main{overflow:auto;padding:26px 34px 48px}
+main>div{max-width:940px}
+h1{font-size:20px;line-height:1.35;font-weight:600;margin:0}
+h2{font-size:14px;font-weight:600;margin:32px 0 8px}
+p{margin:4px 0 0;color:var(--sub);max-width:66ch}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:22px}
+.acts{display:flex;gap:8px;flex:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.b{border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:5px 13px;min-height:32px;white-space:nowrap}
+.b:hover{background:var(--hover)}
+.b:disabled{color:var(--sub);cursor:default}
+.t{border:0;background:none;color:var(--link);padding:2px 0;white-space:nowrap}
+.t:hover{text-decoration:underline}
+.t+.t{margin-left:14px}
+:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+.code{font-size:26px;line-height:1.35;font-weight:600;margin:2px 0 4px}
+.field{display:grid;gap:4px;margin:12px 0;max-width:420px}
+.tick{display:flex;gap:8px;align-items:flex-start;margin:12px 0;max-width:62ch}.tick input{flex:none;margin:4px 0 0}
+select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:5px 8px;min-height:34px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.lesson{border-block:1px solid var(--line);padding:18px 0;margin:10px 0}.lesson b{font-size:18px;font-weight:600}.lesson li{font-size:15px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-weight:400;color:var(--sub);font-size:12px;text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+td:last-child,th:last-child{padding-right:0}
+td small{display:block;font-size:12px;color:var(--sub);margin-top:1px}
+.r{text-align:right}
+time{font-variant-numeric:tabular-nums;color:var(--sub)}
+.high{color:var(--red)}.warn{color:var(--amber)}.ok{color:var(--green)}.sub{color:var(--sub)}
+.none{padding:18px 0;color:var(--sub);border-block:1px solid var(--line)}
+.alert{border:1px solid var(--red);border-radius:4px;padding:14px 16px;margin-bottom:22px;display:flex;justify-content:space-between;gap:20px;align-items:center}
+.alert b{display:block;color:var(--red);font-weight:600}
+.alert small{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+form{display:flex;gap:8px;margin:18px 0 22px}
+input:not([type=checkbox]){flex:1;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:6px 10px;min-height:34px}
+.host{font-size:17px;margin:0 0 14px;overflow-wrap:anywhere;color:var(--sub)}.host b{color:var(--ink);font-weight:600;border-bottom:2px solid}
+ol{margin:8px 0 0;padding-left:20px}li{padding:3px 0}
+code{font:13px Consolas,monospace;user-select:all}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:4px}
+[hidden]{display:none!important}
+@media(max-width:720px){body{grid-template-columns:54px minmax(0,1fr)}aside strong,aside span,aside em,aside footer{display:none}main{padding:20px 18px 40px}.top{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<aside><strong>資安防護台</strong><nav id="nav"></nav><footer id="ver">1.4.0</footer></aside>
+<main><div id="view"></div></main>
+<div id="msg" role="status" hidden></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const el=(tag,o,...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(o||{}))k==='on'?n.onclick=v:k==='class'?n.className=v:v===false||v==null||n.setAttribute(k,v===true?'':v);n.append(...kids.flat().filter(x=>x!=null&&x!==false));return n};
+const icons={class:'M3 5h18v11H3zM8 20l4-4 4 4M7 9h6M7 12h10',home:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',log:'M5 6h14M5 12h14M5 18h9',held:'M4 8h16v12H4zM3 4h18v4H3zM10 12h4',backup:'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0',net:'M3 5h18v12H3zM8 21h8M12 17v4M7 9h4M7 12h7',pass:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',harden:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',test:'M9 3h6M10 3v6l-5 10h14L14 9V3',phone:'M8 3h8v18H8zM11 18h2'};
+const pages={home:'總覽',log:'事件紀錄',held:'隔離區',backup:'檔案備份',net:'程式連線',harden:'系統防護',link:'網址檢查',pass:'密碼檢查',test:'防護測試',class:'教學模式',phone:'手機與 Mac'};
+let S=null,H=null,page='home',last='',loading=false,working='',filter='all',link=null,C=null,D=null,leak=null,K=null,F=null,V=null,manual=false,finding=false;
+const call=async(path,body)=>{
+const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Shield':'1'},body:body?JSON.stringify(body):undefined});
+if(!r.ok)throw Error(r.status);return r.json();
+};
+let timer;
+const say=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,4200)};
+const act=async(a,id,on,done)=>{
+try{const r=await call('/api/do',{act:a,id:id||'',on:!!on});if(r.error)say(r.error);else if(done)say(done);await poll()}catch{gone()}
+};
+const btn=(t,f,o)=>el('button',{class:'b',type:'button',on:f,...o},t);
+const txt=(t,f,o)=>el('button',{class:'t',type:'button',on:f,...o},t);
+const pad=n=>String(n).padStart(2,'0');
+const when=ms=>{const d=new Date(ms),n=new Date,h=pad(d.getHours())+':'+pad(d.getMinutes());return el('time',{},d.toDateString()===n.toDateString()?h:(d.getMonth()+1)+'/'+d.getDate()+' '+h)};
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
+const table=(cols,rows)=>el('table',{},el('colgroup',{},cols.map(c=>el('col',{style:c[1]?'width:'+c[1]:null}))),el('thead',{},el('tr',{},cols.map((c,i)=>el('th',{class:i===cols.length-1&&c[2]?'r':null},c[0])))),el('tbody',{},rows.map(r=>el('tr',{},r.map((c,i)=>el('td',{class:i===cols.length-1&&cols[i][2]?'r':null},c))))));
+const head=(t,p,...acts)=>el('div',{class:'top'},el('div',{},el('h1',{},t),p&&el('p',{},p)),acts.length>0&&el('div',{class:'acts'},acts));
+const names={high:'危險',warn:'留意',info:'一般'};
+const eventTable=list=>table([['時間','92px'],['等級','56px'],['事件'],['','72px',1]],list.map(e=>[when(e.time),el('span',{class:e.level==='info'?'sub':e.level},names[e.level]),[e.title,e.detail&&el('small',{},e.detail),e.path&&el('small',{},e.path)],/^[a-z]:\\/i.test(e.path)?txt('開啟位置',()=>act('reveal',e.id)):'']));
+const items=[
+['realtime','即時防毒','Microsoft Defender 在檔案打開前先檢查'],
+['sigage','病毒碼','超過 3 天沒更新就認不出新的病毒'],
+['updatedays','Windows 更新','修補勒索病毒常用來入侵的漏洞'],
+['firewall','防火牆','擋下外部對這台電腦的連線'],
+['dns','惡意網址過濾','改用 Cloudflare 1.1.1.2，整台電腦連不到已知的惡意網站。停用時會改回自動取得 DNS',1],
+['net','網路保護','Defender 阻擋程式連到惡意網址',1],
+['cfa','受控資料夾存取','只允許信任的程式改寫文件和圖片。開發工具存檔被擋時，到 Windows 安全性個別允許',1],
+['pua','封鎖可能不需要的程式','擋下綁架首頁、挖礦和夾帶廣告的安裝檔',1],
+['ext','顯示副檔名','看得出「成績單.pdf.exe」不是 PDF',1]];
+const good=(k,v)=>k==='sigage'?v<=3:k==='updatedays'?v<=35:v===true;
+const label=(k,v)=>v===undefined?'無法讀取':k==='sigage'||k==='updatedays'?(v<=0?'今天更新':v+' 天前更新'):v?'已開啟':'未開啟';
+const load=async fresh=>{if(loading)return;loading=true;draw();try{H=await call('/api/harden'+(fresh?'?fresh=1':''))}catch{}loading=false;draw()};
+const fix=async(id,on)=>{working=id;draw();try{const r=await call('/api/do',{act:'fix',id,on});say(r.error||(id==='updatedays'?'已打開 Windows Update':'設定已套用'))}catch{gone()}working='';await load(true)};
+const views={
+home(){
+const bad=S.frozen.length||S.broken?.length,off=!S.on;
+const known=H?items.filter(i=>H[i[0]]!==undefined):[],miss=known.filter(i=>!good(i[0],H[i[0]])).length;
+const state=(t,c)=>el('span',{class:c},t);
+const mins=Math.floor((Date.now()-S.began)/6e4);
+return[
+head(off?'防護已暫停':bad?'需要處理':'防護執行中',off?'檔案檢查和勒索監控都停止了。':'監控 '+S.dirs.length+' 個資料夾，本次已執行 '+(mins<60?mins+' 分鐘':Math.floor(mins/60)+' 小時 '+mins%60+' 分鐘')+'。關閉視窗後仍會在背景執行。',btn(S.busy?'掃描中':'立即掃描',()=>act('scan'),{disabled:S.busy}),btn(off?'開啟防護':'暫停',()=>act('guard','',off)),btn(working==='isolate'?'處理中':S.isolated?'恢復網路':'緊急斷網',()=>slow('isolate','',!S.isolated),{disabled:!!working,class:S.isolated?'b high':'b'})),
+...frozen(),
+table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],[
+['即時檔案檢查',state(off?'已暫停':'執行中',off?'warn':'ok'),'累計檢查 '+S.scanned+' 個檔案，攔截 '+S.blocked+' 個',''],
+['勒索病毒監控',state(off?'已暫停':'執行中',off?'warn':'ok'),S.canaries+' 個隱藏誘餌檔案，被改寫時凍結程式',txt('測試',()=>go('test'))],
+['可疑程式監控',state(off?'已暫停':'執行中',off?'warn':'ok'),'檢查每個新啟動的程式，冒充系統程式或刪除還原點就凍結',txt('連線',()=>go('net'))],
+['隨身碟檢查',state(off?'已暫停':'執行中',off?'warn':'ok'),'插入時自動檢查偽裝資料夾和自動執行檔',''],
+['檔案備份',state(S.vault.on?S.vault.full?'空間已滿':'執行中':'已停止',S.vault.on&&!S.vault.full?'ok':'warn'),S.vault.files+' 個檔案，使用 '+size(S.vault.bytes),txt('查看',()=>go('backup'))],
+['複製網址檢查',state(S.clipboard?'已開啟':'未開啟',S.clipboard?'ok':'warn'),'複製到可疑網址時立刻通知。只在這台電腦讀取剪貼簿，並用網站名稱查詢名單',txt(S.clipboard?'關閉':'開啟',()=>act('clipboard','',!S.clipboard))],
+['開機啟動監看',state('執行中','ok'),'目前 '+S.startup+' 個項目，連同工作排程一起監看',txt('管理',()=>act('fix','startup',true))],
+['系統防護',!H?state('讀取中','sub'):!known.length?state('無法讀取','sub'):state(miss?miss+' 項未達標':'全部開啟',miss?'warn':'ok'),'Windows 內建的防毒、防火牆、更新和網址過濾',txt('查看',()=>go('harden'))],
+['開機時自動執行',state(S.autostart?'已開啟':'未開啟',S.autostart?'ok':'warn'),'登入 Windows 後在背景啟動資安防護台',txt(S.autostart?'關閉':'開啟',()=>act('autostart','',!S.autostart))]]),
+el('h2',{},'最近事件'),S.events.length?eventTable(S.events.slice(0,6)):el('div',{class:'none'},'還沒有事件。下載檔案或執行防護測試後會出現在這裡。'),
+el('h2',{},'監控的資料夾'),table([['路徑']],S.dirs.map(d=>[d]))]},
+log(){
+const list=S.events.filter(e=>filter==='all'||e.level===filter);
+return[head('事件紀錄','保留最近 500 筆。',...[['all','全部'],['high','危險'],['warn','留意']].map(([k,t])=>el('button',{class:'b',type:'button','aria-pressed':String(k===filter),style:k===filter?'font-weight:600;border-color:currentColor':null,on:()=>{filter=k;draw()}},t)),btn('清除',()=>act('clear'),{disabled:!S.events.length})),
+list.length?eventTable(list):el('div',{class:'none'},'沒有符合的事件。')]},
+held(){return[head('隔離區','隔離的檔案已經改寫成無法執行的格式。確定安全才還原。'),
+S.held.length?table([['時間','92px'],['檔案'],['大小','84px'],['','128px',1]],S.held.map(h=>[when(h.time),[h.path.split('\\').pop(),el('small',{class:'high'},h.reasons.join('；')),el('small',{},h.path),el('small',{},'SHA-256 '+h.hash)],size(h.size),[txt('還原',()=>act('restore',h.id,0,'已還原到原本的位置')),txt('永久刪除',()=>act('delete',h.id,0,'已永久刪除'))]])):el('div',{class:'none'},'沒有隔離的檔案。')]},
+backup(){
+const bad=D?D.filter(d=>d.state==='damaged'):[];
+return[head('檔案備份','自動保留文件和圖片最近 3 個版本，檔案損毀時可以救回。單檔上限 50 MB，總量上限 2 GB，磁碟剩不到 5 GB 就會停止。',btn('重新檢查',loadD),btn(S.vault.on?'停止備份':'開始備份',()=>act('backup','',!S.vault.on))),
+table([['項目','190px'],['內容']],[['已備份',S.vault.files+' 個檔案'],['使用空間',size(S.vault.bytes)],['保存位置','這台電腦的程式資料夾。重要檔案仍要另外存一份到平常不接著的硬碟']]),
+el('h2',{},'外接備份'),
+el('p',{},'把最新版本複製到隨身碟或外接硬碟，逐一核對內容。完成後要拔掉，一直接著會一起被勒索病毒加密。'),
+el('div',{class:'bar'},!V?el('span',{class:'sub'},'正在尋找磁碟'):V.length?V.map(d=>btn('備份到 '+d,()=>act('export',d,0,'開始備份到 '+d),{disabled:S.out.running||!S.vault.files})):el('span',{class:'sub'},'沒有接上隨身碟或外接硬碟'),txt('重新尋找',loadV)),
+S.out.total?el('p',{class:S.out.error||S.out.failed?'warn':null},S.out.error||(S.out.running?'備份中 ':'已完成 ')+S.out.done+' / '+S.out.total+(S.out.failed?'，失敗 '+S.out.failed+' 個':'')+'。位置：'+S.out.where):null,
+el('h2',{},'可以救回的檔案'),
+!D?el('div',{class:'none'},'檢查中。'):!D.length?el('div',{class:'none'},'沒有損毀或遺失的檔案。'):[bad.length?el('div',{style:'margin:0 0 10px'},btn('救回全部損毀的檔案（'+bad.length+'）',async()=>{await act('recover','',0,'已救回，結果在事件紀錄');loadD()})):null,
+table([['檔案'],['狀態','72px'],['備份時間','92px'],['大小','84px'],['','60px',1]],D.slice(0,200).map(d=>[[d.path.split('\\').pop(),el('small',{},d.path)],el('span',{class:d.state==='damaged'?'high':'sub'},d.state==='damaged'?'損毀':'遺失'),when(d.time),size(d.size),txt('救回',async()=>{await act('recover',d.path,0,'已救回到原本的位置');loadD()})])),D.length>200&&el('p',{},'只顯示前 200 個。')],
+el('h2',{},'刪除備份'),el('p',{},'只刪除備份，不影響原本的檔案。刪除後無法復原。'),el('div',{style:'margin-top:10px'},btn(sure==='forget'?'再按一次確認刪除':'刪除全部備份',()=>{if(sure!=='forget'){sure='forget';draw();setTimeout(()=>{sure='';draw()},4000)}else{sure='';act('forget','',0,'已刪除全部備份').then(loadD)}},{disabled:!S.vault.files}))]},
+net(){
+const sg={valid:['簽章有效','ok'],system:['Windows 內建','ok'],none:['沒有簽章','warn'],invalid:['簽章無法信任','warn'],unknown:['無法讀取','sub']};
+return[head('程式連線','目前正在連線或等待別人連入的程式。沒有簽章不等於有毒，自己寫的程式也會這樣顯示；不認識的才需要封鎖。',btn('重新讀取',loadC)),
+!C?el('div',{class:'none'},'讀取中。'):!C.length?el('div',{class:'none'},'目前沒有程式連線。'):table([['程式'],['簽章','104px'],['連線對象','210px'],['','76px',1]],C.map(c=>[[c.name,el('small',{},c.path)],el('span',{class:sg[c.sign][1]},sg[c.sign][0]),[c.count?c.count+' 個連線':'',c.remotes.map(x=>el('small',{},x)),c.listen.length?el('small',{},'等待連入：'+c.listen.join('、')):null,c.blocked?el('small',{class:'high'},'已封鎖對外連線'):null],working===c.path?el('span',{class:'sub'},'套用中'):c.sign==='system'?'':txt(c.blocked?'解除':'封鎖',()=>slow('firewall',c.path,!c.blocked),{disabled:!!working})]))]},
+pass(){
+const input=el('input',{type:'password',id:'pw','aria-label':'要檢查的密碼',autocomplete:'new-password'});
+const f=el('form',{},input,el('button',{class:'b'},'檢查'));f.onsubmit=e=>{e.preventDefault();checkPw(input.value)};
+return[head('密碼檢查','比對 Have I Been Pwned 收集的外洩密碼。密碼不會離開這個視窗，只會送出 SHA-1 雜湊的前 5 個字元。'),f,
+leak&&(leak.wait?el('div',{class:'none'},'查詢中。'):leak.error?el('div',{class:'none'},leak.error):[el('h1',{class:leak.n||leak.len<12?leak.n?'high':'warn':'ok'},leak.n?'已經外洩，不要再使用':leak.len<12?'沒有外洩紀錄，但太短':'沒有外洩紀錄'),el('p',{},leak.n?'在外洩資料裡出現過 '+leak.n.toLocaleString()+' 次。用過這組密碼的帳號都要更換。':leak.len<12?'只有 '+leak.len+' 個字元，建議加長到 12 個以上。':'只用在一個帳號，並開啟兩步驟驗證。')])]},
+harden(){return[head('系統防護','開啟或停用時，Windows 會詢問系統管理員權限。學校或公司的電腦請先問管理人員。',btn(loading?'讀取中':'重新讀取',()=>load(true),{disabled:loading})),
+H?table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],items.map(([k,t,d,undo])=>{const v=H[k],g=v!==undefined&&good(k,v);return[t,el('span',{class:v===undefined?'sub':g?'ok':'warn'},label(k,v)),d,working===k?el('span',{class:'sub'},'套用中'):v===undefined?'':g?(undo?txt('停用',()=>fix(k,false),{disabled:!!working}):''):txt(k==='updatedays'?'前往更新':k==='sigage'?'更新':'開啟',()=>fix(k,true),{disabled:!!working})]})):el('div',{class:'none'},'正在讀取 Windows 設定，第一次需要幾秒。')]},
+link(){
+const input=el('input',{type:'text',id:'url','aria-label':'網址',placeholder:'貼上網址',spellcheck:'false',autocomplete:'off'});input.value=link?.raw||'';
+const f=el('form',{},input,el('button',{class:'b'},'檢查'));f.onsubmit=e=>{e.preventDefault();check(input.value)};
+const out=[head('網址檢查','比對偽裝手法，並向 Cloudflare 查詢這個網站是否在惡意名單上。只會送出網站名稱，不會送出完整網址，也不會打開網站。'),f];
+if(link?.error)out.push(el('div',{class:'none'},link.error));
+else if(link){
+const l={blocked:['已列入惡意網站名單','high'],missing:['網域不存在或已被撤銷','warn'],clear:['不在惡意名單上','sub'],error:['查詢失敗，請檢查網路','warn'],wait:['查詢中','sub'],skip:['數字位址無法查詢','sub']}[link.look];
+const lv=link.look==='blocked'||link.list.some(x=>x[0]==='high')?'high':link.list.length||link.look==='missing'||link.look==='error'?'warn':'ok';
+out.push(el('h1',{class:lv,style:'margin-bottom:10px'},link.look==='wait'&&lv!=='high'?'檢查中':{high:'不要打開',warn:'先確認再打開',ok:'沒有發現異常'}[lv]),
+el('div',{class:'host'},link.pre,el('b',{},link.main),link.post),
+table([['檢查項目','190px'],['結果']],[['惡意網站名單',el('span',{class:l[1]},l[0])],...link.list.map(x=>[el('span',{class:x[0]},x[1]),x[2]])]),
+el('p',{style:'margin-top:12px'},'畫底線的部分才是真正的網站。新的詐騙網站可能還沒列入名單，登入和付款請從官方 App 進入。'));
+}return out},
+test(){
+const d=S.drill;
+return[head('防護測試','確認攔截功能真的有作用。測試只使用程式自己建立的檔案。'),
+...frozen(),
+el('h2',{style:'margin-top:0'},'自我檢查'),
+el('p',{},'在這台電腦上實際測試每個功能，約需 30 秒。報告不含檔案內容、帳號和資料夾路徑，有問題時可以複製下來詢問。'),
+el('div',{style:'margin:12px 0 14px;display:flex;gap:8px'},btn(K==='run'?'檢查中':'開始檢查',runCheck,{disabled:K==='run'||!S.on}),Array.isArray(K)&&btn('複製報告',copyCheck)),
+Array.isArray(K)&&table([['功能','190px'],['結果','72px'],['說明']],K.map(c=>[c.name,el('span',{class:c.result==='ok'?'ok':'warn'},c.result==='ok'?'正常':'異常'),c.detail])),
+el('h2',{},'勒索病毒攔截'),
+el('p',{},'在獨立資料夾建立 30 個測試檔案，再啟動一個會逐一改寫檔案的程式，看它在第幾個檔案被凍結，再從備份救回損失的檔案。結束後自動刪除。'),
+el('div',{style:'margin:12px 0 14px'},btn(d.running?'測試中':'開始測試',()=>act('drill'),{disabled:d.running||!S.on})),
+d.done&&(d.error?el('div',{class:'none'},d.error):table([['結果','190px'],['']],[['攔截',el('span',{class:d.caught?'ok':'high'},d.caught?'成功':'沒有攔截到')],['被改寫的檔案',d.lost+' 個'],['從備份救回',d.saved+' 個'],['最後完好',d.total-d.lost+d.saved+' 個，共 '+d.total+' 個'],...(d.caught?[['反應時間',(d.took/1000).toFixed(1)+' 秒']]:[])])),
+el('h2',{},'偽裝檔案攔截'),
+el('p',{},'在「下載」資料夾放一個名為「成績單.pdf.exe」的無害檔案，幾秒內應該會消失並出現在隔離區。'),
+el('div',{style:'margin-top:12px'},btn('放入測試檔',()=>act('test','',0,'已放入下載資料夾'),{disabled:!S.on}))]},
+class(){
+const k=S.class;
+if(k.role==='teacher')return teacher(k);
+if(k.role==='student')return[head('教學模式','已用「'+k.name+'」加入群組。',btn('離開群組',()=>cls({act:'leave'}))),
+table([['項目','190px'],['內容']],[['連線',el('span',{class:k.online?'ok':'warn'},k.online?'已連線':'重新連線中')],['老師看得到','名字、防護開關、系統防護是否達標、危險事件數量、演練和自我檢查結果'],['老師看不到','檔案、資料夾、網址、密碼、螢幕畫面'],['更改設定',[k.easy?'基本防護會直接開啟，需要管理員權限的設定仍會詢問你。':'每一項都會先詢問你。',el('div',{},txt(k.easy?'改成每項都詢問':'允許直接開啟基本防護',()=>cls({act:'easy',on:!k.easy})))]]]),
+el('h2',{},'目前進度'),lesson(k.step)];
+return[head('教學模式','加入老師的群組，或自己照著教材練習。'),k.lost&&el('div',{class:'none',style:'margin-bottom:20px'},k.lost),
+el('h2',{style:'margin-top:0'},'加入群組'),
+el('p',{},'加入後，老師看得到你的防護狀態，可以要求開啟防護功能，但看不到檔案、網址、密碼和螢幕。隨時可以離開，關閉程式也會離開。'),
+el('label',{class:'field'},'座號或名字，不填會使用電腦名稱',el('input',{type:'text',id:'c-name',maxlength:'20',autocomplete:'off'})),
+el('label',{class:'tick'},el('input',{type:'checkbox',id:'c-easy'}),'允許老師直接開啟基本防護。沒有勾選時，每一項都會先詢問我'),
+F&&F.length?table([['找到的群組'],['','90px',1]],F.map(x=>[x.name,btn(working==='join'?'連線中':'加入',()=>cls({act:'join',id:x.id,name:$('c-name').value,on:$('c-easy').checked},'join'),{disabled:!!working})])):el('div',{class:'none'},F?'還沒有找到群組，會持續尋找。確認和老師在同一個網路。':'正在尋找群組。'),
+manual?[el('label',{class:'field'},'老師畫面上的備用代碼',el('input',{type:'text',id:'c-code',autocomplete:'off',spellcheck:'false'})),btn('用代碼加入',()=>cls({act:'join',code:$('c-code').value,name:$('c-name').value,on:$('c-easy').checked},'join'),{disabled:!!working})]:el('div',{style:'margin-top:10px'},txt('一直找不到？改用備用代碼',()=>{manual=true;draw()})),
+el('h2',{},'開發者模式'),
+el('p',{},S.devset?'輸入開發者密碼後，這台電腦會從發送端變成接收端，學生的電腦會自動找到你的群組。':'第一次使用，請設定至少 8 個字元的開發者密碼。密碼只存在這台電腦。'),
+el('label',{class:'field'},'群組名稱，學生會看到',el('input',{type:'text',id:'c-title',maxlength:'30',autocomplete:'off',placeholder:'例如：資安教學'})),
+el('label',{class:'field'},'開發者密碼',el('input',{type:'password',id:'c-pass',autocomplete:'off'})),
+btn(working==='open'?'開啟中':S.devset?'進入開發者模式':'設定密碼並進入',()=>{const v=$('c-pass').value;$('c-pass').value='';cls({act:'open',pass:v,name:$('c-title').value},'open')},{disabled:!!working}),
+el('h2',{},'自己練習'),steps(own,n=>{own=n;draw()}),lesson(own)]},
+phone(){return[head('手機與 Mac','Android 可以安裝檢查 App。iPhone 不允許任何 App 檢查其他 App，只能在系統層過濾惡意網站。設定後不需要這台電腦開著。'),
+el('h2',{style:'margin-top:0'},'Android'),el('ol',{},el('li',{},'把附帶的「ShieldDesk.apk」傳到手機並安裝。它會找出來源不明又能讀取簡訊、通知或控制螢幕的 App'),el('li',{},'在 App 裡按「複製位址」，到設定搜尋「私人 DNS」，選「供應商主機名稱」並貼上 ',el('code',{},'security.cloudflare-dns.com')),el('li',{},'收到可疑連結時，長按訊息選「分享」，再選「檢查網址」')),
+el('h2',{},'iPhone 與 iPad'),el('ol',{},el('li',{},'把附帶的「惡意網址過濾.mobileconfig」傳到手機，存到「檔案」後點開'),el('li',{},'到「設定」，點上方的「已下載描述檔」並安裝'),el('li',{},'要移除時，到「設定」的「一般」，打開「VPN 與裝置管理」')),
+el('h2',{},'Mac'),el('ol',{},el('li',{},'點兩下同一個「惡意網址過濾.mobileconfig」'),el('li',{},'到「系統設定」搜尋「描述檔」，確認後安裝')),
+el('h2',{},'確認有沒有生效'),el('p',{},'在手機瀏覽器打開 ',el('code',{},'malware.testcategory.com'),'。這是 Cloudflare 提供的測試網址，過濾生效時會打不開。學校網路如果擋住加密 DNS，會連不上網，把設定改回自動即可。')]}
+};
+const loadC=async()=>{try{C=await call('/api/conns')}catch{}if(page==='net')draw()};
+const loadV=async()=>{try{V=await call('/api/drives')}catch{}if(page==='backup')draw()};
+const loadD=async()=>{try{D=await call('/api/damaged')}catch{}if(page==='backup')draw()};
+const slow=async(a,id,on)=>{working=id||a;draw();try{const x=await call('/api/do',{act:a,id,on});say(x.error||'設定已套用')}catch{gone()}working='';await poll();if(a==='firewall')await loadC();else draw()};
+let sure='';
+const runCheck=async()=>{K='run';draw();try{K=await call('/api/check')}catch{K=null;say('檢查沒有完成')}if(page==='test')draw()};
+const copyCheck=async()=>{const t='資安防護台 1.4.0 自我檢查\n'+navigator.userAgent+'\n'+K.map(c=>(c.result==='ok'?'正常':'異常')+'  '+c.name+'：'+c.detail).join('\n');try{await navigator.clipboard.writeText(t);say('已複製報告')}catch{say('無法複製，請改用截圖')}};
+const checkPw=async v=>{
+if(!v){leak={error:'先輸入要檢查的密碼。'};return draw()}
+const me=leak={wait:true};draw();
+try{
+const h=[...new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode(v)))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+const x=await call('/api/leak?p='+h.slice(0,5));if(!x.ok)throw 0;
+const row=x.text.split(/\r?\n/).find(l=>l.startsWith(h.slice(5)+':'));
+if(leak===me)leak={n:row?+row.split(':')[1]:0,len:[...v].length};
+}catch{if(leak===me)leak={error:'查詢失敗，請檢查網路。'}}
+draw();
+};
+const lessons=[
+['認識攻擊',['釣魚連結騙你自己交出密碼','木馬偽裝成正常檔案，執行後偷資料','勒索病毒把檔案鎖住，再要求付錢'],'home','看總覽'],
+['看穿假網址',['真正的網站是第一個斜線前的最後一段','貼上 https://www.apple.com.id-verify.example/login 看看結果','登入和付款從官方 App 進入'],'link','打開網址檢查'],
+['抓出偽裝檔案',['「成績單.pdf.exe」是程式，不是 PDF','按「放入測試檔」，看檔案多久被隔離','到隔離區看被攔下的原因'],'test','打開防護測試'],
+['擋下勒索病毒',['按「開始測試」，程式會改寫 30 個測試檔案','記下第幾個檔案時被凍結','再看從備份救回幾個'],'test','打開防護測試'],
+['檢查密碼',['用 password123 這種假密碼測試','上課時不要輸入真的密碼','每個帳號用不同密碼，並開啟兩步驟驗證'],'pass','打開密碼檢查'],
+['把電腦鎖好',['確認即時防毒、防火牆和更新都正常','開啟惡意網址過濾和顯示副檔名','學校電腦由資訊組管理，不要自行更改'],'harden','打開系統防護'],
+['中招後怎麼做',['先拔網路線或關掉 Wi-Fi，再拔除外接硬碟','不要付贖金，拍下畫面','用另一台裝置改密碼，告訴家長或老師','遇到詐騙撥 165，緊急狀況撥 110'],'backup','看檔案備份']];
+let own=0,picked=new Set,doing='guard';
+const lesson=n=>{const l=lessons[Math.min(n,lessons.length-1)];return el('div',{class:'lesson'},el('b',{},l[0]),el('ol',{},l[1].map(x=>el('li',{},x))),el('div',{style:'margin-top:12px'},btn(l[3],()=>go(l[2]))))};
+const steps=(n,f)=>{n=Math.min(n,lessons.length-1);return el('div',{class:'bar'},btn('上一步',()=>f(n-1),{disabled:n<1}),el('span',{class:'sub'},'第 '+(n+1)+' 步，共 '+lessons.length+' 步'),btn('下一步',()=>f(n+1),{disabled:n>=lessons.length-1}))};
+const find=async()=>{if(finding||page!=='class'||!S||S.class.role||working||document.hidden)return;finding=true;try{const x=await call('/api/find'),n=JSON.stringify(x)!==JSON.stringify(F);if(!S.class.role&&!working){F=x;if(n&&page==='class')draw()}}catch{}finding=false};
+setInterval(find,4000);
+const cls=async(q,w)=>{if(w){working=w;draw()}try{const x=await call('/api/class',q);if(x.error)say(x.error)}catch{gone()}if(w)working='';last='';await poll();if(S)draw()};
+const acts={guard:'開啟即時防護',autostart:'開啟開機時自動執行',backup:'開啟檔案備份',clipboard:'開啟複製網址檢查',scan:'掃描資料夾',drill:'執行勒索演練',check:'執行自我檢查','fix:ext':'顯示副檔名','fix:realtime':'開啟即時防毒','fix:sigage':'更新病毒碼','fix:firewall':'開啟防火牆','fix:dns':'開啟惡意網址過濾','fix:net':'開啟網路保護','fix:cfa':'開啟受控資料夾存取','fix:pua':'封鎖可能不需要的程式'};
+const teacher=k=>{
+const live=k.pupils.filter(p=>!p.seen),ids=new Set(k.pupils.map(p=>p.id));
+picked=new Set([...picked].filter(i=>ids.has(i)));
+const sel=el('select',{id:'t-act','aria-label':'要執行的動作'},Object.entries(acts).map(([v,t])=>el('option',{value:v,selected:v===doing},t)));sel.onchange=()=>doing=sel.value;
+const all=el('input',{type:'checkbox','aria-label':'全選',id:'t-all'});all.checked=k.pupils.length>0&&picked.size===k.pupils.length;all.onchange=()=>{picked=new Set(all.checked?ids:[]);draw()};
+const rows=k.pupils.map(p=>{
+const c=el('input',{type:'checkbox',id:'t-'+p.id,'aria-label':'選取 '+p.name});c.checked=picked.has(p.id);c.onchange=()=>{c.checked?picked.add(p.id):picked.delete(p.id);draw()};
+const s=p.status,off=[!s.guard&&'即時防護',!s.backup&&'檔案備份',!s.autostart&&'開機自動執行',!s.clipboard&&'複製網址檢查'].filter(Boolean),h=Object.entries(s.harden||{}),b=h.filter(x=>!x[1]).map(x=>(items.find(i=>i[0]===x[0])||[])[1]).filter(Boolean);
+return[c,[p.name,el('small',{class:p.seen?'warn':'ok'},p.seen?'離線':'連線中'),s.easy?el('small',{},'允許直接開啟基本防護'):null],[el('span',{class:s.guard?'ok':'high'},s.guard?'執行中':'未防護'),off.length?el('small',{},'未開啟：'+off.join('、')):null,s.frozen?el('small',{class:'high'},'凍結了 '+s.frozen+' 個程式'):null,s.danger?el('small',{},'危險事件 '+s.danger+' 次'):null],[h.length?el('span',{class:b.length?'warn':'ok'},b.length?b.length+' 項未達標':'全部達標'):el('span',{class:'sub'},'讀取中'),b.length?el('small',{},b.join('、')):null],[s.drill?'演練：'+s.drill:'',s.checked?el('small',{class:s.failed&&s.failed.length?'warn':'ok'},s.failed&&s.failed.length?'自我檢查異常：'+s.failed.join('、'):'自我檢查全部正常'):null,p.last?el('small',{},p.last):null],txt('移除',()=>cls({act:'kick',ids:[p.id]}))]});
+return[head('開發者模式','這台電腦是接收端。按下加入的電腦會出現在這裡。',btn('結束群組',()=>cls({act:'leave'}))),
+el('div',{class:'code'},k.title),el('p',{},'請學生打開「教學模式」，找到這個名稱並按「加入」。'),el('p',{},'找不到時的備用代碼：',el('code',{},k.code)),
+el('h2',{},'教學進度'),el('p',{},'學生的畫面會顯示同一步。'),steps(k.step,n=>cls({act:'step',step:n})),lesson(k.step),
+el('h2',{},'學生 '+live.length+' 人連線中'),
+k.pupils.length?[el('div',{class:'bar'},sel,btn('送出給選取的 '+picked.size+' 人',()=>cls({act:'send',ids:[...picked],do:doing}),{disabled:!picked.size})),
+el('div',{class:'bar'},el('input',{type:'text',id:'t-say',maxlength:'200',placeholder:'傳訊息給選取的學生','aria-label':'訊息'}),btn('傳送訊息',()=>{const v=$('t-say').value;$('t-say').value='';cls({act:'send',ids:[...picked],do:'say',text:v})},{disabled:!picked.size})),
+table([[all,'30px'],['學生','130px'],['防護'],['系統防護'],['結果'],['','44px',1]],rows)]:el('div',{class:'none'},'還沒有學生加入。Windows 詢問防火牆時，請允許私人網路。')].flat()};
+const asks=()=>{const k=S.class;if(k.role!=='student')return[];return[k.message&&el('div',{class:'alert',style:'border-color:var(--line)'},el('div',{},el('small',{},'老師的訊息'),el('div',{},k.message)),btn('知道了',()=>cls({act:'read'}))),...k.asks.map(a=>el('div',{class:'alert',style:'border-color:var(--amber)'},el('div',{},el('small',{},'老師想更改設定'),el('div',{},a.text),a.act.startsWith('fix:')&&a.act!=='fix:ext'&&el('small',{},'允許後，Windows 會再詢問系統管理員權限')),el('div',{class:'acts'},btn('拒絕',()=>cls({act:'answer',ids:[a.id],on:false})),btn('允許',()=>cls({act:'answer',ids:[a.id],on:true})))))].filter(Boolean)};
+const frozen=()=>S.frozen.map(f=>el('div',{class:'alert'},el('div',{},el('b',{},'已凍結 '+f.name),el('small',{},f.path+'　PID '+f.pid),el('div',{},f.why+'。不認識就結束它。')),el('div',{class:'acts'},btn('恢復執行',()=>act('resume',f.id)),btn('結束程式',()=>act('kill',f.id)))));
+const brands=[['Google',['google','gmail','youtube'],/^(google\.(com|co|[a-z]{2})(\.[a-z]{2})?|gmail\.com|youtube\.com|withgoogle\.com)$/],['Apple',['apple','icloud','appleid'],/^(apple|icloud)\.com$/],['LINE',['line'],/^(line\.me|line\.biz|linecorp\.com|line-scdn\.net)$/],['Facebook',['facebook','messenger'],/^(facebook|messenger|fb)\.com$/],['Instagram',['instagram'],/^instagram\.com$/],['Microsoft',['microsoft','outlook','office365'],/^(microsoft|outlook|office|microsoftonline)\.com$/],['Netflix',['netflix'],/^netflix\.com$/],['PayPal',['paypal'],/^paypal\.com$/],['蝦皮',['shopee'],/^shopee\.(tw|com|sg|co\.th|co\.id|vn|ph|com\.my|com\.br)$/],['Discord',['discord'],/^(discord\.com|discord\.gg|discordapp\.com)$/],['Steam',['steamcommunity','steampowered'],/^(steamcommunity|steampowered)\.com$/],['Roblox',['roblox'],/^roblox\.com$/]];
+const plain=s=>s.replace(/0/g,'o').replace(/1/g,'l').replace(/3/g,'e').replace(/5/g,'s').replace(/rn/g,'m').replace(/vv/g,'w');
+const near=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;let j=0;while(j<a.length-i&&j<b.length-i&&a[a.length-1-j]===b[b.length-1-j])j++;return a.length-i-j<=1&&b.length-i-j<=1};
+const check=async raw=>{
+let s=(raw.trim().split(/\s+/)[0]||'').replace(/^hxxp/i,'http');
+const fail=e=>{link={raw,error:e};draw()};
+if(!s)return fail('先貼上一個網址。');
+if(!/^https?:\/\//i.test(s)){if(/^[a-z]+:\/\//i.test(s)||/^(javascript|data|file):/i.test(s))return fail('這不是一般網站的網址，不要打開。');s='https://'+s}
+let u;try{u=new URL(s)}catch{return fail('網址不完整，請重新複製。')}
+const h=u.hostname.replace(/\.$/,''),ip=/^\d+(\.\d+){3}$/.test(h)||h[0]==='[';
+if(!ip&&!h.includes('.'))return fail('看不出網站名稱，請貼上完整網址。');
+const p=h.split('.'),n=/^(com|org|net|gov|edu|idv|co|ac|go|or|ne|game|club)\.[a-z]{2}$/.test(p.slice(-2).join('.'))?3:2,main=ip?h:p.slice(-n).join('.'),sub=ip?'':p.slice(0,-n).join('.');
+const list=[],add=(l,t,d)=>list.push([l,t,d]);
+if(u.username)add('high','隱藏真正的網站','@ 前面的文字只是裝飾，實際會前往 '+h);
+if(ip)add('high','只有數字位址','公開網站很少直接使用數字位址');
+const words=h.split(/[.-]/);
+search:for(const[name,keys,ok]of brands){if(ok.test(main))continue;for(const w of words){const c=plain(w),same=keys.includes(w),fake=!same&&keys.some(k=>k.length>4&&(c===k||(k.length>5&&near(c,k))));if(same||fake){add('high',(fake?'名稱仿冒 ':'借用 ')+name,'真正的網站是 '+main+'，不在已知的官方網域內');break search}}}
+if(words.includes('gov')&&!/(^|\.)gov(\.[a-z]{2})?$/.test(h))add('high','假裝政府網站','台灣政府網站的結尾是 .gov.tw');
+if(/xn--/.test(h))add('warn','含有特殊文字','部分外文字母和英文看起來一樣');
+if(/^(bit\.ly|tinyurl\.com|t\.co|is\.gd|reurl\.cc|ppt\.cc|lihi\d?\.(cc|com|tv)|pse\.is|cutt\.ly|rb\.gy)$/.test(main))add('warn','縮網址','看不到真正的目的地');
+if(/\.(apk|exe|msi|scr|bat|dmg|pkg|mobileconfig|ps1|vbs)$/i.test(u.pathname))add('warn','會下載可執行的檔案','只從官方網站下載');
+if(u.protocol==='http:')add('warn','沒有加密','不要在這個頁面輸入資料');
+const me=link={raw,main,pre:u.protocol+'//'+(u.username?u.username+'@':'')+(sub?sub+'.':''),post:(u.port?':'+u.port:'')+(u.pathname==='/'?'':u.pathname.slice(0,60)),list,look:ip?'skip':'wait'};draw();
+if(!ip){let r;try{r=(await call('/api/lookup?host='+encodeURIComponent(h))).result}catch{r='error'}if(link===me){me.look=r;draw()}}
+};
+const gone=()=>{S=null;clearInterval(loop);$('view').replaceChildren(el('h1',{},'防護已結束'),el('p',{},'重新執行 ShieldDesk.exe 就會恢復。'))};
+const draw=()=>{
+if(!S)return;
+$('nav').replaceChildren(...Object.entries(pages).map(([k,t])=>{const b=el('button',{type:'button','aria-current':k===page?'page':null,title:t,on:()=>go(k)});b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>';b.append(el('span',{},t));if(k==='held'&&S.held.length)b.append(el('em',{},String(S.held.length)));return b}));
+const was={};let hot=null,at=0;
+document.querySelectorAll('#view input[id]').forEach(i=>{if(!i.id.startsWith('t-')||i.id==='t-say')was[i.id]=i.type==='checkbox'?i.checked:i.value});
+const f=document.activeElement;if(f&&f.id&&$('view').contains(f)){hot=f.id;try{at=f.selectionStart}catch{}}
+$('view').replaceChildren(...[...asks(),...views[page]()].flat().filter(Boolean));
+for(const[i,v]of Object.entries(was)){const n=$(i);if(n)n.type==='checkbox'?n.checked=v:n.value=v}
+if(hot&&$(hot)){$(hot).focus();try{$(hot).setSelectionRange(at,at)}catch{}}
+};
+const go=k=>{page=k;draw();document.querySelector('main').scrollTop=0;if(k==='harden'&&!H)load();if(k==='net')loadC();if(k==='backup'){loadD();loadV()};if(k!=='pass')leak=null;if(k==='class'){F=null;draw();find()}};
+let miss=0,shown='';
+const poll=async()=>{try{const s=await call('/api/state');miss=0;const j=JSON.stringify(s);if(j!==last){last=j;S=JSON.parse(j.replace(/[\u202a-\u202e\u2066-\u2069]/g,'□'));const n=(s.class.asks||[]).map(a=>a.id).join()+(s.class.message||'');if(document.activeElement?.tagName!=='SELECT'&&(page!=='link'&&page!=='pass'||n!==shown))draw();shown=n}}catch{if(++miss>2)gone()}};
+$('ver').replaceChildren('版本 1.4.0',el('br'),txt('結束防護',()=>act('quit','',0)));
+const loop=setInterval(()=>{if(!document.hidden)poll()},1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+poll().then(()=>load());
+}
+</script>
+</body>
+</html>
