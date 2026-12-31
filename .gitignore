@@ -1,0 +1,6 @@
+*.exe
+*.zip
+*.jks
+*.key
+android/out/
+android/*.apk
