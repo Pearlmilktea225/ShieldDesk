@@ -62,7 +62,7 @@ code{font:13px Consolas,monospace;user-select:all}
 </style>
 </head>
 <body>
-<aside><strong>資安防護台</strong><nav id="nav"></nav><footer id="ver">1.5.0</footer></aside>
+<aside><strong>資安防護台</strong><nav id="nav"></nav><footer id="ver">1.5.1</footer></aside>
 <main><div id="view"></div></main>
 <div id="msg" role="status" hidden></div>
 <script>
@@ -214,7 +214,7 @@ const loadD=async()=>{try{D=await call('/api/damaged')}catch{}if(page==='backup'
 const slow=async(a,id,on)=>{working=id||a;draw();try{const x=await call('/api/do',{act:a,id,on});say(x.error||'設定已套用')}catch{gone()}working='';await poll();if(a==='firewall')await loadC();else draw()};
 let sure='';
 const runCheck=async()=>{K='run';draw();try{K=await call('/api/check')}catch{K=null;say('檢查沒有完成')}if(page==='test')draw()};
-const copyCheck=async()=>{const t='資安防護台 1.5.0 自我檢查\n'+navigator.userAgent+'\n'+K.map(c=>(c.result==='ok'?'正常':'異常')+'  '+c.name+'：'+c.detail).join('\n');try{await navigator.clipboard.writeText(t);say('已複製報告')}catch{say('無法複製，請改用截圖')}};
+const copyCheck=async()=>{const t='資安防護台 1.5.1 自我檢查\n'+navigator.userAgent+'\n'+K.map(c=>(c.result==='ok'?'正常':'異常')+'  '+c.name+'：'+c.detail).join('\n');try{await navigator.clipboard.writeText(t);say('已複製報告')}catch{say('無法複製，請改用截圖')}};
 const checkPw=async v=>{
 if(!v){leak={error:'先輸入要檢查的密碼。'};return draw()}
 const me=leak={wait:true};draw();
@@ -298,7 +298,7 @@ if(hot&&$(hot)){$(hot).focus();try{$(hot).setSelectionRange(at,at)}catch{}}
 const go=k=>{page=k;draw();document.querySelector('main').scrollTop=0;if(k==='harden'&&!H)load();if(k==='net')loadC();if(k==='backup'){loadD();loadV()};if(k!=='pass')leak=null;if(k==='class'){F=null;draw();find()}};
 let miss=0,shown='';
 const poll=async()=>{try{const s=await call('/api/state');miss=0;const j=JSON.stringify(s);if(j!==last){last=j;S=JSON.parse(j.replace(/[\u202a-\u202e\u2066-\u2069]/g,'□'));const n=(s.class.asks||[]).map(a=>a.id).join()+(s.class.message||'');if(document.activeElement?.tagName!=='SELECT'&&(page!=='link'&&page!=='pass'||n!==shown))draw();shown=n}}catch{if(++miss>2)gone()}};
-$('ver').replaceChildren('版本 1.5.0',el('br'),txt('結束防護',()=>act('quit','',0)));
+$('ver').replaceChildren('版本 1.5.1',el('br'),txt('結束防護',()=>act('quit','',0)));
 const loop=setInterval(()=>{if(!document.hidden)poll()},1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 poll().then(()=>load());
