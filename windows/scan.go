@@ -107,13 +107,23 @@ func scanFile(path string) (Verdict, error) {
 			}
 		}
 	}
-	if v.Level == "ok" && program && fromInternet(path) && signature(path) == "none" {
-		raise("warn", "從網路下載的程式沒有數位簽章，無法確認是誰製作的")
+	if v.Level == "ok" && program && fromInternet(path) && !ownExe(path) {
+		switch signature(path) {
+		case "none":
+			raise("warn", "從網路下載的程式沒有數位簽章，無法確認是誰製作的")
+		case "invalid":
+			raise("warn", "從網路下載的程式有數位簽章，但簽章無法信任，製作者名稱可能是假的")
+		}
 	}
 	if v.Level == "ok" && scriptExt[e] && fromInternet(path) {
 		raise("warn", "從網路下載的 ."+e+" 檔，打開就會執行指令")
 	}
 	return v, nil
+}
+
+func ownExe(path string) bool {
+	exe, err := os.Executable()
+	return err == nil && strings.EqualFold(filepath.Clean(path), filepath.Clean(exe))
 }
 
 func judgeScript(b []byte) string {

@@ -143,7 +143,7 @@ type server struct {
 	update     *Updater
 }
 
-const version = "1.6.0"
+const version = "1.7.0"
 
 func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	same := func(a string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(s.pass)) == 1 }
@@ -186,6 +186,17 @@ func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		reply(extensions())
 	case "/api/startup":
 		reply(s.guard.startList())
+	case "/api/tamper":
+		reply(tampers())
+	case "/api/letter":
+		b, err := io.ReadAll(http.MaxBytesReader(rw, r.Body, 12<<20))
+		if r.Method != "POST" || err != nil {
+			http.Error(rw, "", 400)
+			return
+		}
+		l := judgeLetter(b)
+		l.lookup()
+		reply(l)
 	case "/api/conns":
 		reply(s.guard.connections())
 	case "/api/check":
@@ -312,6 +323,10 @@ func (s *server) do(act, id string, on bool) error {
 		return err
 	case "startup":
 		return g.startSwitch(id, on)
+	case "untamper":
+		return g.undoTamper(id)
+	case "report":
+		return s.report()
 	case "menu":
 		return setMenu(on)
 	case "cloud":

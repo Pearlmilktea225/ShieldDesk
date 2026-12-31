@@ -2,17 +2,19 @@
 1 ICON "app.ico"
 1 24 "app.manifest"
 1 VERSIONINFO
-FILEVERSION 1,6,0,0
-PRODUCTVERSION 1,6,0,0
+FILEVERSION 1,7,0,0
+PRODUCTVERSION 1,7,0,0
 BEGIN
 BLOCK "StringFileInfo"
 BEGIN
 BLOCK "040404B0"
 BEGIN
+VALUE "CompanyName", "哥布林商人工作室"
+VALUE "LegalCopyright", "Copyright (c) 2026 珍奶"
 VALUE "FileDescription", "資安防護台"
 VALUE "ProductName", "資安防護台"
-VALUE "FileVersion", "1.6.0"
-VALUE "ProductVersion", "1.6.0"
+VALUE "FileVersion", "1.7.0"
+VALUE "ProductVersion", "1.7.0"
 VALUE "OriginalFilename", "ShieldDesk.exe"
 END
 END

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
@@ -28,7 +29,14 @@ if($fa){$o.firewall=$f -eq 0}
 if($u -and $u.Year -gt 2000){$o.updatedays=[int]((Get-Date).ToUniversalTime()-$u).TotalDays}
 $h=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced').HideFileExt
 $o.ext=$h -eq 0
+$g=Get-LocalUser|Where-Object{$_.SID.Value -like 'S-1-5-21-*-501'}
+if($g){$o.guest=-not $g.Enabled}
 $o|ConvertTo-Json -Compress`
+
+const (
+	policyKey = `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`
+	logonKey  = `SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`
+)
 
 func readHarden() map[string]any {
 	out := map[string]any{}
@@ -44,6 +52,27 @@ func readHarden() map[string]any {
 	if b, err := c.Output(); err == nil {
 		json.Unmarshal(b, &out)
 	}
+	number := func(path, name string) (uint32, bool) {
+		b, kind := regBytes(syscall.HKEY_LOCAL_MACHINE, path, name)
+		if kind != 4 || len(b) != 4 {
+			return 0, false
+		}
+		return binary.LittleEndian.Uint32(b), true
+	}
+	if v, ok := number(`SYSTEM\CurrentControlSet\Control\Terminal Server`, "fDenyTSConnections"); ok {
+		out["rdp"] = v == 1
+	}
+	if v, ok := number(policyKey, "EnableLUA"); ok {
+		ask, set := number(policyKey, "ConsentPromptBehaviorAdmin")
+		out["uac"] = v == 1 && (!set || ask != 0)
+	}
+	if v, ok := number(`SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters`, "SMB1"); ok {
+		out["smb1"] = v == 0
+	} else {
+		_, driver := number(`SYSTEM\CurrentControlSet\Services\mrxsmb10`, "Start")
+		out["smb1"] = !driver
+	}
+	out["autologin"] = regText(syscall.HKEY_LOCAL_MACHINE, logonKey, "AutoAdminLogon") != "1"
 	if on, known := filterActive(); known {
 		out["dns"] = on
 	}
@@ -180,13 +209,18 @@ func fixes() map[string][2]string {
 	each := "$n = 0; foreach ($i in @((Get-NetRoute -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue).ifIndex | Sort-Object -Unique)) { try { Set-DnsClientServerAddress -InterfaceIndex $i "
 	done := " -ErrorAction Stop; $n++ } catch { } }; if ($n -eq 0) { exit 1 }; Clear-DnsClientCache"
 	return map[string][2]string{
-		"realtime": {"Set-MpPreference -DisableRealtimeMonitoring $false", ""},
-		"sigage":   {"Update-MpSignature", ""},
-		"firewall": {"Set-NetFirewallProfile -All -Enabled True", ""},
-		"cfa":      {"Add-MpPreference -ControlledFolderAccessAllowedApplications " + q + "; Set-MpPreference -EnableControlledFolderAccess Enabled", "Set-MpPreference -EnableControlledFolderAccess Disabled"},
-		"pua":      {"Set-MpPreference -PUAProtection Enabled", "Set-MpPreference -PUAProtection Disabled"},
-		"net":      {"Set-MpPreference -EnableNetworkProtection Enabled", "Set-MpPreference -EnableNetworkProtection Disabled"},
-		"dns":      {each + "-ServerAddresses 1.1.1.2,1.0.0.2,2606:4700:4700::1112,2606:4700:4700::1002" + done, each + "-ResetServerAddresses" + done},
+		"realtime":  {"Set-MpPreference -DisableRealtimeMonitoring $false", ""},
+		"sigage":    {"Update-MpSignature", ""},
+		"firewall":  {"Set-NetFirewallProfile -All -Enabled True", ""},
+		"cfa":       {"Add-MpPreference -ControlledFolderAccessAllowedApplications " + q + "; Set-MpPreference -EnableControlledFolderAccess Enabled", "Set-MpPreference -EnableControlledFolderAccess Disabled"},
+		"pua":       {"Set-MpPreference -PUAProtection Enabled", "Set-MpPreference -PUAProtection Disabled"},
+		"net":       {"Set-MpPreference -EnableNetworkProtection Enabled", "Set-MpPreference -EnableNetworkProtection Disabled"},
+		"rdp":       {"Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server' -Name fDenyTSConnections -Value 1", "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server' -Name fDenyTSConnections -Value 0"},
+		"smb1":      {"Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force", ""},
+		"uac":       {"$k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'; Set-ItemProperty -Path $k -Name EnableLUA -Value 1; Set-ItemProperty -Path $k -Name ConsentPromptBehaviorAdmin -Value 5", ""},
+		"autologin": {"$k='HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon'; Set-ItemProperty -Path $k -Name AutoAdminLogon -Value '0'; Remove-ItemProperty -Path $k -Name DefaultPassword -ErrorAction SilentlyContinue", ""},
+		"guest":     {"Get-LocalUser | Where-Object { $_.SID.Value -like 'S-1-5-21-*-501' } | Disable-LocalUser", ""},
+		"dns":       {each + "-ServerAddresses 1.1.1.2,1.0.0.2,2606:4700:4700::1112,2606:4700:4700::1002" + done, each + "-ResetServerAddresses" + done},
 	}
 }
 
@@ -258,11 +292,11 @@ func lookupHost(host string) string {
 	return "clear"
 }
 
-var hardenNames = map[string]string{"realtime": "即時防毒", "firewall": "防火牆", "cfa": "受控資料夾存取", "net": "網路保護", "pua": "封鎖可能不需要的程式", "dns": "惡意網址過濾"}
+var hardenNames = map[string]string{"realtime": "即時防毒", "firewall": "防火牆", "cfa": "受控資料夾存取", "net": "網路保護", "pua": "封鎖可能不需要的程式", "dns": "惡意網址過濾", "uac": "系統管理員權限詢問"}
 
 func turnedOff(old, now map[string]any) []string {
 	out := []string{}
-	for _, k := range []string{"realtime", "firewall", "cfa", "net", "pua"} {
+	for _, k := range []string{"realtime", "firewall", "cfa", "net", "pua", "uac", "rdp"} {
 		a, ok1 := old[k].(bool)
 		b, ok2 := now[k].(bool)
 		if ok1 && ok2 && a && !b {
@@ -279,6 +313,10 @@ func (s *server) setHarden(now map[string]any) {
 		level := "warn"
 		if k == "realtime" || k == "firewall" {
 			level = "high"
+		}
+		if k == "rdp" {
+			s.store.log("high", "遠端桌面被開啟了", "別人知道帳號密碼就能從網路操作這台電腦。不是你開的就到「系統防護」關閉，並更換 Windows 密碼", "")
+			continue
 		}
 		s.store.log(level, hardenNames[k]+"被關閉了", "木馬常會先關閉防護。不是你關的就立刻到「系統防護」重新開啟，並掃描電腦", "")
 	}

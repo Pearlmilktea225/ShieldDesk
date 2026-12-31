@@ -35,7 +35,7 @@ const (
 var classActs = map[string]string{
 	"guard": "開啟即時防護", "autostart": "開啟開機時自動執行", "backup": "開啟檔案備份", "clipboard": "開啟複製網址檢查",
 	"scan": "掃描資料夾", "drill": "執行勒索演練", "check": "執行自我檢查",
-	"fix:realtime": "開啟即時防毒", "fix:sigage": "更新病毒碼", "fix:firewall": "開啟防火牆", "fix:dns": "開啟惡意網址過濾",
+	"fix:realtime": "開啟即時防毒", "fix:sigage": "更新病毒碼", "fix:firewall": "開啟防火牆", "fix:dns": "開啟惡意網址過濾", "fix:rdp": "關閉遠端桌面", "fix:smb1": "關閉舊版檔案共用 SMB1",
 	"fix:net": "開啟網路保護", "fix:cfa": "開啟受控資料夾存取", "fix:pua": "封鎖可能不需要的程式", "fix:ext": "顯示副檔名",
 }
 

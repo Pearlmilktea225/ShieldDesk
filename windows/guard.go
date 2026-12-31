@@ -125,6 +125,7 @@ func (g *Guard) start() {
 	go g.watchProcesses()
 	go g.watchDrives()
 	go g.watchClipboard()
+	go g.watchTamper()
 	go func() {
 		for {
 			g.checkTasks()
@@ -435,7 +436,7 @@ func suspectable(p proc) bool {
 }
 
 func trusted(p proc) bool {
-	return !hosts[strings.ToLower(p.Name)] && signature(p.Path) == "valid"
+	return !hosts[strings.ToLower(p.Name)] && !ownExe(p.Path) && signature(p.Path) == "valid"
 }
 
 func (g *Guard) mark() {

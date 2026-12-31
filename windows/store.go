@@ -40,6 +40,7 @@ type Store struct {
 	Firewall   map[string]string `json:"firewall"`
 	NoCloud    bool              `json:"nocloud"`
 	Extensions map[string]bool   `json:"extensions"`
+	Tampers    map[string]bool   `json:"tampers"`
 	Paused     map[string]Paused `json:"paused"`
 	NoUpdate   bool              `json:"noupdate"`
 	DevSalt    string            `json:"devsalt"`
