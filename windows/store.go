@@ -31,23 +31,26 @@ type Held struct {
 }
 
 type Store struct {
-	mu        sync.Mutex
-	dir       string
-	Events    []Event           `json:"events"`
-	Held      []Held            `json:"held"`
-	Allowed   map[string]bool   `json:"allowed"`
-	Startup   map[string]string `json:"startup"`
-	Firewall  map[string]string `json:"firewall"`
-	NoUpdate  bool              `json:"noupdate"`
-	DevSalt   string            `json:"devsalt"`
-	DevHash   string            `json:"devhash"`
-	Clipboard bool              `json:"clipboard"`
-	Tasks     map[string]bool   `json:"tasks"`
-	Isolated  bool              `json:"isolated"`
-	Scanned   int               `json:"scanned"`
-	Blocked   int               `json:"blocked"`
-	Baseline  bool              `json:"baseline"`
-	dirty     bool
+	mu         sync.Mutex
+	dir        string
+	Events     []Event           `json:"events"`
+	Held       []Held            `json:"held"`
+	Allowed    map[string]bool   `json:"allowed"`
+	Startup    map[string]string `json:"startup"`
+	Firewall   map[string]string `json:"firewall"`
+	NoCloud    bool              `json:"nocloud"`
+	Extensions map[string]bool   `json:"extensions"`
+	Paused     map[string]Paused `json:"paused"`
+	NoUpdate   bool              `json:"noupdate"`
+	DevSalt    string            `json:"devsalt"`
+	DevHash    string            `json:"devhash"`
+	Clipboard  bool              `json:"clipboard"`
+	Tasks      map[string]bool   `json:"tasks"`
+	Isolated   bool              `json:"isolated"`
+	Scanned    int               `json:"scanned"`
+	Blocked    int               `json:"blocked"`
+	Baseline   bool              `json:"baseline"`
+	dirty      bool
 }
 
 func newID() string {
@@ -67,6 +70,9 @@ func openStore(dir string) *Store {
 	}
 	if s.Firewall == nil {
 		s.Firewall = map[string]string{}
+	}
+	if s.Paused == nil {
+		s.Paused = map[string]Paused{}
 	}
 	if s.Startup == nil {
 		s.Startup = map[string]string{}

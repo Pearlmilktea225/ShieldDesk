@@ -128,6 +128,7 @@ func (g *Guard) start() {
 	go func() {
 		for {
 			g.checkTasks()
+			g.checkExtensions()
 			time.Sleep(5 * time.Minute)
 		}
 	}()
@@ -342,8 +343,10 @@ func interesting(p string) bool {
 	return runExt[e] || baitExt[e] || e == "docm" || e == "xlsm" || e == "pptm" || e == "zip" || strings.ContainsRune(filepath.Base(p), '\u202e')
 }
 
-func (g *Guard) inspect(p string, size int64) string {
-	if !interesting(p) || size > 1<<30 || size == 0 {
+func (g *Guard) inspect(p string, size int64) string { return g.examine(p, size, false) }
+
+func (g *Guard) examine(p string, size int64, asked bool) string {
+	if !asked && !interesting(p) || size > 1<<30 || size == 0 {
 		return "ok"
 	}
 	g.mu.Lock()
@@ -371,7 +374,11 @@ func (g *Guard) inspect(p string, size int64) string {
 	if allowed {
 		return "ok"
 	}
-	if v.Level != "high" && (runExt[ext(p)] || v.Level == "warn") && fromInternet(p) && defenderScan(p) {
+	web := fromInternet(p)
+	if v.Level != "high" && (runExt[ext(p)] || v.Level == "warn" || asked) && (web || asked) {
+		g.cloudCheck(p, &v)
+	}
+	if v.Level != "high" && (runExt[ext(p)] || v.Level == "warn" || asked) && (web || asked) && defenderScan(p) {
 		v.Level = "high"
 		v.Reasons = append(v.Reasons, "Microsoft Defender 判定為惡意檔案")
 	}
@@ -691,6 +698,39 @@ func (g *Guard) checkStartup() {
 		}
 		s.log("warn", "有程式設定成開機自動執行", k, v)
 	}
+}
+
+func (g *Guard) scanPath(p string) {
+	st, err := os.Stat(p)
+	if err != nil {
+		g.store.log("warn", "無法掃描", "找不到這個檔案或資料夾", p)
+		return
+	}
+	if st.Mode().IsRegular() {
+		switch g.examine(p, st.Size(), true) {
+		case "ok":
+			g.store.log("info", "掃描完成，沒有發現問題", "已檢查偽裝手法、雲端病毒資料庫和 Microsoft Defender", p)
+		}
+		return
+	}
+	if v := filepath.VolumeName(p); v != "" && len(filepath.Clean(p)) <= len(v)+1 && !strings.EqualFold(v, os.Getenv("SystemDrive")) {
+		g.scanDrive(v + `\`)
+		return
+	}
+	n, bad := 0, 0
+	filepath.WalkDir(p, func(f string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return nil
+		}
+		if n++; n > 50000 {
+			return filepath.SkipAll
+		}
+		if i, err := e.Info(); err == nil && i.Mode().IsRegular() && g.examine(f, i.Size(), runExt[ext(f)] && n < 500) != "ok" {
+			bad++
+		}
+		return nil
+	})
+	g.store.log("info", "掃描完成", fmt.Sprintf("檢查 %d 個檔案，%d 個需要處理", n, bad), p)
 }
 
 func (g *Guard) checkTasks() {

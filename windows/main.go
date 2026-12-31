@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +25,7 @@ func main() {
 	bg := flag.Bool("bg", false, "")
 	drill := flag.String("drill", "", "")
 	probe := flag.String("probe", "", "")
+	scan := flag.String("scan", "", "")
 	verify := flag.String("verify", "", "")
 	updated := flag.Bool("updated", false, "")
 	flag.Parse()
@@ -52,6 +55,9 @@ func main() {
 	}
 	if !first {
 		if b, err := os.ReadFile(session); err == nil && !*bg {
+			if *scan != "" {
+				askScan(string(b), *scan)
+			}
 			openWindow(string(b))
 		}
 		return
@@ -94,12 +100,36 @@ func main() {
 	}
 	go s.update.run()
 	go guard.watchHarden(s)
+	if autostart() {
+		setAutostart(true)
+	}
+	if *scan != "" {
+		go guard.scanPath(*scan)
+	}
 	go http.Serve(l, s)
 	if !*bg {
 		openWindow(link)
 	}
 	runTray(func() { openWindow(link) }, quit)
 	select {}
+}
+
+func askScan(link, path string) {
+	u, err := url.Parse(link)
+	if err != nil {
+		return
+	}
+	b, _ := json.Marshal(map[string]string{"act": "scanpath", "id": path})
+	r, err := http.NewRequest("POST", "http://"+u.Host+"/api/do", bytes.NewReader(b))
+	if err != nil {
+		return
+	}
+	r.Header.Set("X-Shield", "1")
+	r.AddCookie(&http.Cookie{Name: "k", Value: u.Query().Get("k")})
+	c := http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{}}
+	if res, err := c.Do(r); err == nil {
+		res.Body.Close()
+	}
 }
 
 type server struct {
@@ -113,7 +143,7 @@ type server struct {
 	update     *Updater
 }
 
-const version = "1.5.1"
+const version = "1.6.0"
 
 func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	same := func(a string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(s.pass)) == 1 }
@@ -147,9 +177,15 @@ func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		s.hmu.Lock()
 		defer s.hmu.Unlock()
 		if s.harden == nil || r.URL.Query().Get("fresh") == "1" {
-			s.harden = readHarden()
+			if now := readHarden(); len(now) > 0 || s.harden == nil {
+				s.setHarden(now)
+			}
 		}
 		reply(s.harden)
+	case "/api/extensions":
+		reply(extensions())
+	case "/api/startup":
+		reply(s.guard.startList())
 	case "/api/conns":
 		reply(s.guard.connections())
 	case "/api/check":
@@ -185,7 +221,7 @@ func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			Act, ID string
 			On      bool
 		}
-		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&q) != nil {
+		if json.NewDecoder(io.LimitReader(r.Body, 65536)).Decode(&q) != nil {
 			http.Error(rw, "", 400)
 			return
 		}
@@ -265,7 +301,25 @@ func (s *server) do(act, id string, on bool) error {
 		s.store.Events, s.store.dirty = nil, true
 		s.store.mu.Unlock()
 	case "fix":
-		return applyFix(id, on)
+		err := applyFix(id, on)
+		if err == nil && !on {
+			s.hmu.Lock()
+			if s.harden != nil {
+				s.harden[id] = false
+			}
+			s.hmu.Unlock()
+		}
+		return err
+	case "startup":
+		return g.startSwitch(id, on)
+	case "menu":
+		return setMenu(on)
+	case "cloud":
+		s.store.mu.Lock()
+		s.store.NoCloud, s.store.dirty = !on, true
+		s.store.mu.Unlock()
+	case "scanpath":
+		go g.scanPath(id)
 	case "reveal":
 		s.store.mu.Lock()
 		p := ""
@@ -285,7 +339,7 @@ func (s *server) do(act, id string, on bool) error {
 }
 
 func (s *server) state() map[string]any {
-	auto := autostart()
+	auto, menu := autostart(), menuOn()
 	class, update := s.class.state(), s.update.status()
 	g := s.guard
 	g.mu.Lock()
@@ -296,6 +350,7 @@ func (s *server) state() map[string]any {
 	g.vault.mu.Unlock()
 	s.store.mu.Lock()
 	m["clipboard"] = s.store.Clipboard
+	m["cloud"], m["menu"] = !s.store.NoCloud, menu
 	m["autoupdate"], m["update"] = !s.store.NoUpdate, update
 	m["class"], m["devset"] = class, s.store.DevHash != ""
 	m["isolated"], m["walled"] = s.store.Isolated, len(s.store.Firewall)

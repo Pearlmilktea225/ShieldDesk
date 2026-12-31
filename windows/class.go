@@ -507,7 +507,7 @@ func (c *Class) join(id, code, name string, easy bool) error {
 	go func() {
 		c.s.hmu.Lock()
 		if c.s.harden == nil {
-			c.s.harden = readHarden()
+			c.s.setHarden(readHarden())
 		}
 		c.s.hmu.Unlock()
 	}()
@@ -729,7 +729,7 @@ func (c *Class) perform(x ClassCmd) {
 	} else if id, ok := strings.CutPrefix(x.Act, "fix:"); ok {
 		if err = applyFix(id, true); err == nil {
 			c.s.hmu.Lock()
-			c.s.harden = readHarden()
+			c.s.setHarden(readHarden())
 			c.s.hmu.Unlock()
 		}
 	} else {

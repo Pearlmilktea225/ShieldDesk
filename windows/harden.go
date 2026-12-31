@@ -272,6 +272,18 @@ func turnedOff(old, now map[string]any) []string {
 	return out
 }
 
+func (s *server) setHarden(now map[string]any) {
+	old := s.harden
+	s.harden = now
+	for _, k := range turnedOff(old, now) {
+		level := "warn"
+		if k == "realtime" || k == "firewall" {
+			level = "high"
+		}
+		s.store.log(level, hardenNames[k]+"被關閉了", "木馬常會先關閉防護。不是你關的就立刻到「系統防護」重新開啟，並掃描電腦", "")
+	}
+}
+
 func (g *Guard) watchHarden(s *server) {
 	for range time.Tick(15 * time.Minute) {
 		now := readHarden()
@@ -279,15 +291,7 @@ func (g *Guard) watchHarden(s *server) {
 			continue
 		}
 		s.hmu.Lock()
-		old := s.harden
-		s.harden = now
+		s.setHarden(now)
 		s.hmu.Unlock()
-		for _, k := range turnedOff(old, now) {
-			level := "warn"
-			if k == "realtime" || k == "firewall" {
-				level = "high"
-			}
-			g.store.log(level, hardenNames[k]+"被關閉了", "木馬常會先關閉防護。不是你關的就立刻到「系統防護」重新開啟，並掃描電腦", "")
-		}
 	}
 }

@@ -129,6 +129,8 @@ func (g *Guard) selfCheck() []Check {
 	add("惡意網址名單", look == "blocked", "測試網址判定為惡意", map[bool]string{true: "連不上查詢服務，可能被網路擋住", false: "查詢正常，但測試網址沒有被判定為惡意"}[look == "error"])
 	_, err := leakRange("5BAA6")
 	add("外洩密碼查詢", err == nil, "可以連線", "連不上查詢服務，可能被網路擋住")
+	_, seen := reputation("3395856ce81f2b7382dee72602f798b642f14140")
+	add("雲端病毒查詢", seen, "測試樣本判定為惡意", "查詢沒有結果，可能被網路擋住")
 	res, uerr := fetchUpdate("update.json", 15*time.Second)
 	if uerr == nil {
 		var m Manifest
