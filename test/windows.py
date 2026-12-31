@@ -133,8 +133,10 @@ shutil.copy(writer, busy)
 noise = subprocess.Popen([str(busy), "busy", str(home / "busy.log")])
 time.sleep(6)
 p = subprocess.Popen([str(unknown), "write", str(work)])
-f = a.wait(lambda s: s["frozen"], 20) or []
-time.sleep(1)
+a.wait(lambda s: [x for x in s["frozen"] if x["pid"] == p.pid], 20)
+time.sleep(2)
+f = a.state()["frozen"]
+print("  event order", [e["title"] for e in reversed(a.state()["events"][:4])], flush=True)
 lost = sum((work / n).read_bytes() != b for n, b in source.items())
 result("freeze unknown writer", len(f) == 1 and f[0]["pid"] == p.pid and lost < 30, {"frozen": [x["name"] for x in f], "lost": lost})
 noise.kill()
