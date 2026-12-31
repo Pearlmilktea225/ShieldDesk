@@ -1,9 +1,11 @@
-## 1.5.0
+## 1.5.1
 
-- 自動更新：每 6 小時檢查一次，只安裝通過簽章的版本，失敗時保留原版
-- 防毒、防火牆或資料夾防護被關閉時會通知
-- Android 1.1.0：有新版本時提醒下載
+- 修正：電腦上有其他忙碌的程式時，可能凍結錯的程式。現在會比對檔案被破壞的時間，排除有效簽章的程式；凍結後檔案仍被改寫就放開它，改抓真正的程式
+- 修正：部分網路卡會讓惡意網址過濾無法開啟
+- 修正：惡意網址過濾已生效卻顯示未開啟
+- 修正：無法更改開機設定時會說明原因
+- 新增在 Windows Server 2025 上執行的自動測試
 
-電腦下載 `ShieldDesk.exe`，Android 下載 `ShieldDesk.apk`，iPhone 與 Mac 下載 `ShieldDesk-DNS.mobileconfig`。
+電腦下載 `ShieldDesk.exe`，Android 下載 `ShieldDesk.apk`，iPhone 與 Mac 下載 `ShieldDesk-DNS.mobileconfig`。1.5.0 會自動更新。
 
-執行檔沒有 Windows 數位簽章，第一次開啟時可能會看到警告。目前主要在 Windows 相容環境測試，請先執行「防護測試」裡的自我檢查。
+執行檔沒有 Windows 數位簽章，第一次開啟時可能會看到警告。

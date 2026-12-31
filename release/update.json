@@ -1,7 +1,7 @@
 {
   "android": "1.1.0",
-  "sha256": "702578d3b4465e21f37f29d9e4cb3cab9bc1848476b7cb887b69b0283397b7cb",
-  "signature": "q8a8U15hy5Sb8W93jwD+FG/Y2rxJpNAdEAuV5s9A00Ozf0lZffgJVWCJ15+Ms/p1xmjopUK3nl0xBqYBzWA2Cw==",
-  "size": 8850432,
-  "version": "1.5.0"
+  "sha256": "963337cbd3abca7a322e98ef3f20c518a7ee6763815d4509c9a553f6ef020a25",
+  "signature": "xutI0n+2v3W+y6ILfdj6p0xqsrEvDg2SFTBlbr1w3/xWOLIXdDA1797cZQIU/Z/MoPTwSQ+9tx1ch8Nb2CusDw==",
+  "size": 8864768,
+  "version": "1.5.1"
 }
