@@ -91,7 +91,7 @@ result("start", s["on"] and not s["broken"] and s["canaries"] >= 8, {k: s[k] for
 checks = a.api("/api/check")
 for c in checks:
     print("  check", c["result"], c["name"], c["detail"], flush=True)
-soft = {"惡意網址名單", "外洩密碼查詢", "讀取 Windows 防護"}
+soft = {"雲端病毒查詢", "惡意網址名單", "外洩密碼查詢", "讀取 Windows 防護"}
 bad = [c["name"] + "：" + c["detail"] for c in checks if c["result"] != "ok" and c["name"] not in soft]
 result("self check", not bad, bad)
 
@@ -188,6 +188,63 @@ result("read windows settings", "firewall" in h and "ext" in h, h)
 e = a.do("fix", "ext", True)
 h = a.api("/api/harden?fresh=1")
 result("show extensions", not e and h.get("ext") is True, [e, h.get("ext")])
+
+subprocess.run(["powershell", "-NoProfile", "-Command", "Set-NetFirewallProfile -All -Enabled False"])
+h = a.api("/api/harden?fresh=1")
+hit = [x["title"] for x in a.state()["events"] if "防火牆被關閉" in x["title"]]
+e = a.do("fix", "firewall", True)
+again = a.api("/api/harden?fresh=1").get("firewall")
+result("notice firewall turned off", h.get("firewall") is False and bool(hit) and not e and again is True, [h.get("firewall"), hit, e, again])
+
+run = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
+subprocess.run(["reg", "add", run, "/v", "Sample App", "/t", "REG_EXPAND_SZ", "/d", '"%USERPROFILE%\\unknown.exe" -x', "/f"], check=True, capture_output=True)
+folder = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup"
+(folder / "sample.cmd").write_text("rem")
+key = "使用者登入：Sample App"
+before = {x["id"]: x for x in a.api("/api/startup")}
+e = [a.do("startup", key, False), a.do("startup", "啟動資料夾：sample.cmd", False)]
+gone = subprocess.run(["reg", "query", run, "/v", "Sample App"], capture_output=True).returncode != 0 and not (folder / "sample.cmd").exists()
+listed = {x["id"]: x["on"] for x in a.api("/api/startup")}
+e += [a.do("startup", key, True), a.do("startup", "啟動資料夾：sample.cmd", True)]
+back = subprocess.run(["reg", "query", run, "/v", "Sample App"], capture_output=True, text=True).stdout
+result("startup switch", e == [""] * 4 and gone and listed[key] is False and "REG_EXPAND_SZ" in back and "%USERPROFILE%" in back and (folder / "sample.cmd").exists() and before[key]["sign"] == "none", [e, gone, listed.get(key), back.strip(), before.get(key)])
+(folder / "sample.cmd").unlink()
+subprocess.run(["reg", "delete", run, "/v", "Sample App", "/f"], capture_output=True)
+
+ext = Path(os.environ["LOCALAPPDATA"]) / "Google/Chrome/User Data/Default/Extensions" / ("a" * 32) / "1.0_0"
+(ext / "_locales/en").mkdir(parents=True)
+(ext / "manifest.json").write_text(json.dumps({"name": "__MSG_appName__", "version": "1.0", "default_locale": "en", "permissions": ["cookies", "debugger"], "host_permissions": ["<all_urls>"]}))
+(ext / "_locales/en/messages.json").write_text(json.dumps({"appname": {"message": "Sample"}}))
+found = [x for x in a.api("/api/extensions") if x["id"] == "a" * 32]
+result("browser extensions", len(found) == 1 and found[0]["name"] == "Sample" and found[0]["level"] == "high" and len(found[0]["powers"]) == 3, found)
+
+e = a.do("menu", "", True)
+command = subprocess.run(["reg", "query", r"HKCU\Software\Classes\Directory\shell\ShieldDesk\command", "/ve"], capture_output=True, text=True).stdout
+star = subprocess.run(["reg", "query", r"HKCU\Software\Classes\*\shell\ShieldDesk\command", "/ve"], capture_output=True).returncode
+on = a.state()["menu"]
+off = a.do("menu", "", False)
+result("right click menu", not e and on and "-scan" in command and star == 0 and not off and not a.state()["menu"], [e, on, command.strip(), star, off])
+
+target = home / "check me.txt"
+target.write_text("hello")
+subprocess.run([exe, "-scan", str(target)], timeout=30)
+hit = a.wait(lambda s: [x for x in s["events"] if x["path"] == str(target)], 60)
+result("scan one file", bool(hit) and "沒有發現問題" in hit[0]["title"], hit)
+
+stick = home / "stick"
+(stick / "照片").mkdir(parents=True)
+(stick / "照片.exe").write_bytes(b"MZ" + b"\1" * 80)
+(stick / "autorun.inf").write_text("[autorun]\nopen=x.exe")
+(stick / "作業.lnk").write_bytes(b"L\0\0\0" + r"C:\Windows\System32\cmd.exe /c start x".encode("utf-16le"))
+(stick / "照片" / "ok.pdf").write_bytes(b"%PDF-1.7 " + b"text " * 40)
+subprocess.run(["attrib", "+h", "+s", str(stick / "照片")], check=True)
+subprocess.run(["subst", "X:", str(stick)], check=True)
+a.do("scanpath", "X:\\")
+done = a.wait(lambda s: [x for x in s["events"] if x["title"] == "隨身碟檢查完成"], 40)
+left = sorted(x.name for x in stick.iterdir())
+shown = "H" not in subprocess.run(["attrib", str(stick / "照片")], capture_output=True, text=True).stdout.split(":")[0]
+result("removable drive", bool(done) and left == ["照片"] and shown and (stick / "照片" / "ok.pdf").exists(), [left, shown, done and done[0]["detail"]])
+subprocess.run(["subst", "X:", "/d"])
 
 e = a.do("autostart", "", True)
 on = a.state()["autostart"]
