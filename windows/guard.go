@@ -554,15 +554,22 @@ func (g *Guard) suspect(need float64) (proc, bool) {
 		time.Sleep(60 * time.Millisecond)
 		shots = append(shots, processes())
 	}
-	for _, p := range rank(shots, aligned, time.Since(began).Seconds(), base, need, suspectable) {
-		g.mu.Lock()
-		cleared := g.cleared[p.PID].Equal(p.Started) && !p.Started.IsZero()
-		g.mu.Unlock()
-		if !cleared && !trusted(p) {
-			return p, true
+	for try := 0; ; try++ {
+		for _, p := range rank(shots, aligned, time.Since(began).Seconds(), base, need, suspectable) {
+			g.mu.Lock()
+			cleared := g.cleared[p.PID].Equal(p.Started) && !p.Started.IsZero()
+			g.mu.Unlock()
+			if !cleared && !trusted(p) {
+				return p, true
+			}
 		}
+		if need > 5 || try == 12 {
+			return proc{}, false
+		}
+		aligned = 0
+		time.Sleep(80 * time.Millisecond)
+		shots = append(shots, processes())
 	}
-	return proc{}, false
 }
 
 func (g *Guard) stillGoing() bool {
@@ -651,6 +658,9 @@ func (g *Guard) trip(path, why string, need float64) {
 	} else if need > 5 {
 		g.store.log("warn", "誘餌檔案被刪除", "如果是你自己刪的可以忽略，程式會重新建立", path)
 	} else {
+		g.mu.Lock()
+		g.tripped = time.Now().Add(-2 * time.Second)
+		g.mu.Unlock()
 		g.store.log("high", "疑似勒索病毒正在改寫檔案", why+"。找不到可以確定的程式，請立刻拔掉網路和外接硬碟", path)
 	}
 	if !inDrill {

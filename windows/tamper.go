@@ -53,6 +53,8 @@ func rootName(host string) string {
 func readHosts(text string) []Tamper {
 	out, blocked := []Tamper{}, 0
 	seen := map[string]bool{}
+	self, _ := os.Hostname()
+	self = strings.ToLower(self)
 	for _, line := range strings.Split(strings.TrimPrefix(text, "\ufeff"), "\n") {
 		line, _, _ = strings.Cut(line, "#")
 		f := strings.Fields(strings.ToLower(line))
@@ -61,7 +63,7 @@ func readHosts(text string) []Tamper {
 		}
 		dead := f[0] == "0.0.0.0" || f[0] == "::" || f[0] == "::1" || strings.HasPrefix(f[0], "127.")
 		for _, h := range f[1:] {
-			if localHosts[h] || h == f[0] || seen[h] || !strings.Contains(h, ".") && dead {
+			if localHosts[h] || h == f[0] || seen[h] || !strings.Contains(h, ".") && dead || self != "" && (h == self || strings.HasPrefix(h, self+".")) {
 				continue
 			}
 			seen[h] = true
@@ -228,8 +230,10 @@ func (g *Guard) watchTamper() {
 			if old[t.ID] || t.Level == "ok" || old == nil && t.Level != "high" {
 				continue
 			}
-			if fresh++; fresh > 5 {
-				break
+			if t.Kind == "hosts" {
+				if fresh++; fresh > 5 {
+					continue
+				}
 			}
 			level := t.Level
 			if t.Kind != "hosts" {
