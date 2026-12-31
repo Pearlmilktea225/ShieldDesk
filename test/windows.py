@@ -111,9 +111,23 @@ e = a.do("restore", held[0]["id"]) if held else "not held"
 time.sleep(3)
 result("restore", not e and (downloads / "photo.jpg").exists(), e)
 
-a.do("drill")
-d = a.wait(lambda s: s["drill"]["done"] and s["drill"], 40) or a.state()["drill"]
-result("drill", d["caught"] and d["saved"] == d["lost"], d)
+busy = home / "busy.exe"
+shutil.copy(writer, busy)
+
+
+def drill():
+    a.do("drill")
+    time.sleep(1)
+    return a.wait(lambda s: s["drill"]["done"] and s["drill"], 40) or a.state()["drill"]
+
+
+runs = [drill() for _ in range(4)]
+noise = subprocess.Popen([str(busy), "busy", str(home / "busy.log")])
+time.sleep(6)
+runs += [drill() for _ in range(3)]
+noise.kill()
+print("  event drills", [(d["caught"], d["lost"], d["took"]) for d in runs], flush=True)
+result("drill", all(d["caught"] and d["saved"] == d["lost"] for d in runs), runs)
 
 work = documents / "shielddesk-test-files"
 work.mkdir()
@@ -128,8 +142,6 @@ result("no false alarm", not s["frozen"], [e["title"] for e in s["events"][:4]])
 result("backup", s["vault"]["files"] >= 90, s["vault"])
 unknown = home / "unknown.exe"
 shutil.copy(writer, unknown)
-busy = home / "busy.exe"
-shutil.copy(writer, busy)
 noise = subprocess.Popen([str(busy), "busy", str(home / "busy.log")])
 time.sleep(6)
 p = subprocess.Popen([str(unknown), "write", str(work)])
