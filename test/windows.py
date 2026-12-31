@@ -250,15 +250,16 @@ subprocess.run([exe, "-scan", str(forged)], timeout=30)
 hit = a.wait(lambda s: [x for x in s["events"] if x["path"] == str(forged)], 60)
 result("untrusted signature", "Microsoft" in made and bool(hit) and any("無法信任" in x["title"] + x["detail"] for x in hit), [made, hit])
 
-noise = subprocess.Popen([str(busy), "busy", str(home / "busy.log")])
 rounds = []
 for turn in range(5):
-    room = documents / f"shielddesk-round-{turn}"
+    room = documents / f"shielddesk-test-round-{turn}"
     room.mkdir()
     files = {f"{i:02}.jpg": b"\xff\xd8\xff" + os.urandom(3000) for i in range(90)}
     for name, body in files.items():
         (room / name).write_bytes(body)
-    time.sleep(12)
+    time.sleep(6)
+    noise = subprocess.Popen([str(busy), "busy", str(home / "busy.log")])
+    time.sleep(6)
     p = subprocess.Popen([str(unknown), "write", str(room)])
     a.wait(lambda s: [x for x in s["frozen"] if x["pid"] == p.pid], 20)
     time.sleep(2)
@@ -267,8 +268,8 @@ for turn in range(5):
     for x in f:
         a.do("kill", x["id"])
     p.kill()
+    noise.kill()
     time.sleep(8)
-noise.kill()
 result("freeze every time", all(names == ["unknown.exe"] and lost < 30 for names, lost in rounds), rounds)
 
 etc = Path(os.environ["SystemRoot"]) / "System32/drivers/etc/hosts"
