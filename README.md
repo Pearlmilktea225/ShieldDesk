@@ -41,7 +41,7 @@ bash build.sh
 
 ## 已知限制
 
-- 主要在 Windows 相容環境測試，尚未在各版本 Windows 上完整驗證
+- 每次修改都會在 Windows Server 2025 上自動測試，尚未在各版本 Windows 10 與 11 上完整驗證
 - 執行檔沒有數位簽章，Windows 可能顯示警告
 - 不能取代 Microsoft Defender 或其他防毒軟體
 - 教學模式使用 TCP 47810 與 UDP 47811，網路若隔離裝置就無法連線
