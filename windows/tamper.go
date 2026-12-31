@@ -28,11 +28,13 @@ type Tamper struct {
 const (
 	netKey  = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 	rootKey = `Software\Microsoft\SystemCertificates\Root\Certificates`
+	authKey = `Software\Microsoft\SystemCertificates\AuthRoot\Certificates`
 )
 
 var (
 	plainHost  = regexp.MustCompile(`^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?$`)
 	guardHosts = regexp.MustCompile(`(^|\.)(windowsupdate\.com|update\.microsoft\.com|download\.microsoft\.com|definitionupdates\.microsoft\.com|wdcp\.microsoft\.com|www\.microsoft\.com|virustotal\.com|kaspersky\.com|avast\.com|avg\.com|eset\.com|cloudflare-dns\.com|malwarebytes\.com|bitdefender\.com|norton\.com|mcafee\.com|trendmicro\.com|avira\.com|github\.com)$`)
+	usualRoot  = regexp.MustCompile(`(?i)microsoft|verisign|thawte|symantec|digicert`)
 	localHosts = set("localhost localhost.localdomain ip6-localhost ip6-loopback host.docker.internal gateway.docker.internal kubernetes.docker.internal")
 	advapi     = syscall.NewLazyDLL("advapi32.dll")
 )
@@ -172,10 +174,15 @@ func subKeys(root syscall.Handle, path string) []string {
 	}
 }
 
-func readRoots() []Tamper {
-	out := []Tamper{}
-	for _, print := range subKeys(syscall.HKEY_CURRENT_USER, rootKey) {
-		b, _ := regBytes(syscall.HKEY_CURRENT_USER, rootKey+`\`+print, "Blob")
+type rootCert struct {
+	print, name string
+	known       bool
+}
+
+func rootsIn(root syscall.Handle, path string) []rootCert {
+	out := []rootCert{}
+	for _, print := range subKeys(root, path) {
+		b, _ := regBytes(root, path+`\`+print, "Blob")
 		c := certIn(b)
 		if c == nil {
 			continue
@@ -185,20 +192,59 @@ func readRoots() []Tamper {
 			continue
 		}
 		name := c.Subject.CommonName
+		if name == "" && len(c.Subject.OrganizationalUnit) > 0 {
+			name = c.Subject.OrganizationalUnit[0]
+		}
 		if name == "" && len(c.Subject.Organization) > 0 {
 			name = c.Subject.Organization[0]
 		}
 		if name == "" {
 			name = print[:12]
 		}
-		out = append(out, Tamper{"root:" + print, "root", "根憑證 " + name, "加入於這個使用者帳號，持有它的人可以假冒任何加密網站。不是開發工具、學校或公司安裝的就要移除", "warn"})
+		out = append(out, rootCert{strings.ToUpper(print), name, usualRoot.MatchString(c.Subject.String())})
 	}
 	return out
 }
 
-func tampers() []Tamper {
+func (g *Guard) readRoots() []Tamper {
+	out := []Tamper{}
+	why := "。持有它的人可以假冒任何加密網站。不是開發工具、學校或公司安裝的就要移除"
+	for _, c := range rootsIn(syscall.HKEY_CURRENT_USER, rootKey) {
+		out = append(out, Tamper{"root:" + c.print, "root", "根憑證 " + c.name, "只有這個使用者帳號信任" + why, "warn"})
+	}
+	official := map[string]bool{}
+	for _, k := range subKeys(syscall.HKEY_LOCAL_MACHINE, authKey) {
+		official[strings.ToUpper(k)] = true
+	}
+	list := rootsIn(syscall.HKEY_LOCAL_MACHINE, rootKey)
+	s := g.store
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Roots == nil && len(list) > 0 {
+		s.Roots, s.dirty = map[string]bool{}, true
+		other := 0
+		for _, c := range list {
+			if !c.known && !official[c.print] {
+				other++
+			}
+		}
+		for _, c := range list {
+			if c.known || other > 5 {
+				s.Roots[c.print] = true
+			}
+		}
+	}
+	for _, c := range list {
+		if !s.Roots[c.print] && !official[c.print] {
+			out = append(out, Tamper{"machine:" + c.print, "machine", "根憑證 " + c.name, "整台電腦都信任" + why, "warn"})
+		}
+	}
+	return out
+}
+
+func (g *Guard) tampers() []Tamper {
 	b, _ := os.ReadFile(hostsFile())
-	out := append(append(readHosts(string(b)), readProxy()...), readRoots()...)
+	out := append(append(readHosts(string(b)), readProxy()...), g.readRoots()...)
 	order := map[string]int{"high": 0, "warn": 1, "ok": 2}
 	sort.SliceStable(out, func(i, j int) bool { return order[out[i].Level] < order[out[j].Level] })
 	return out
@@ -206,7 +252,7 @@ func tampers() []Tamper {
 
 func (g *Guard) watchTamper() {
 	for ; ; time.Sleep(20 * time.Second) {
-		list, now := tampers(), map[string]bool{}
+		list, now := g.tampers(), map[string]bool{}
 		for _, t := range list {
 			now[t.ID] = true
 		}
@@ -224,7 +270,7 @@ func (g *Guard) watchTamper() {
 		if same {
 			continue
 		}
-		title := map[string]string{"hosts": "網站位址被竄改", "proxy": "代理伺服器被更改", "script": "代理設定被更改", "root": "新增了根憑證"}
+		title := map[string]string{"hosts": "網站位址被竄改", "proxy": "代理伺服器被更改", "script": "代理設定被更改", "root": "新增了根憑證", "machine": "新增了根憑證"}
 		fresh := 0
 		for _, t := range list {
 			if old[t.ID] || t.Level == "ok" || old == nil && t.Level != "high" {
@@ -264,7 +310,7 @@ func refreshProxy() {
 
 func (g *Guard) undoTamper(id string) error {
 	var item *Tamper
-	for _, t := range tampers() {
+	for _, t := range g.tampers() {
 		if t.ID == id {
 			item = &t
 			break
@@ -293,6 +339,8 @@ func (g *Guard) undoTamper(id string) error {
 		}
 		syscall.RegCloseKey(h)
 		refreshProxy()
+	case "machine":
+		err = elevated("Remove-Item -Path 'HKLM:\\" + rootKey + "\\" + strings.TrimPrefix(id, "machine:") + "' -Recurse -Force")
 	case "root":
 		if r, _, _ := advapi.NewProc("RegDeleteTreeW").Call(uintptr(syscall.HKEY_CURRENT_USER), uintptr(unsafe.Pointer(w(rootKey+`\`+strings.TrimPrefix(id, "root:"))))); r != 0 {
 			err = errors.New("無法移除憑證")
@@ -301,7 +349,7 @@ func (g *Guard) undoTamper(id string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range tampers() {
+	for _, t := range g.tampers() {
 		if t.ID == id {
 			return errors.New("設定又被改回來，可能有程式正在控制。先掃描電腦，再檢查開機啟動項目")
 		}

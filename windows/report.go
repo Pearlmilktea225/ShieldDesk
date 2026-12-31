@@ -75,7 +75,7 @@ func (s *server) report() error {
 	b.WriteString("</table>")
 	level := map[string]string{"high": "危險", "warn": "留意", "ok": "一般"}
 	table("被更改的網路設定", "項目", "等級", "說明")
-	list := tampers()
+	list := s.guard.tampers()
 	for _, t := range list {
 		row(t.Level, t.Name, level[t.Level], t.Detail)
 	}

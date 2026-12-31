@@ -187,7 +187,7 @@ func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	case "/api/startup":
 		reply(s.guard.startList())
 	case "/api/tamper":
-		reply(tampers())
+		reply(s.guard.tampers())
 	case "/api/letter":
 		b, err := io.ReadAll(http.MaxBytesReader(rw, r.Body, 12<<20))
 		if r.Method != "POST" || err != nil {
