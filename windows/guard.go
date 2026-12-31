@@ -59,6 +59,13 @@ type Guard struct {
 	busy     bool
 	vault    *Vault
 	trace    []map[uint32]proc
+	history  []shot
+	sampled  time.Time
+	base     map[uint32]float64
+	cleared  map[uint32]time.Time
+	caught   string
+	caughtAt time.Time
+	still    int
 	traced   time.Time
 	conns    []Conn
 	out      Export
@@ -66,7 +73,7 @@ type Guard struct {
 }
 
 func newGuard(s *Store, v *Vault, dirs []string) *Guard {
-	g := &Guard{store: s, vault: v, dirs: dirs, on: true, canary: map[string][32]byte{}, pending: map[string]time.Time{}, hits: map[string]time.Time{}, folders: map[string]bool{}, fast: map[string]time.Time{}, began: time.Now()}
+	g := &Guard{store: s, vault: v, dirs: dirs, on: true, canary: map[string][32]byte{}, pending: map[string]time.Time{}, hits: map[string]time.Time{}, folders: map[string]bool{}, fast: map[string]time.Time{}, cleared: map[uint32]time.Time{}, began: time.Now()}
 	return g
 }
 
@@ -88,7 +95,7 @@ func (g *Guard) start() {
 		g.plantAt(g.vaultBait())
 	}
 	g.plant()
-	g.sample = processes()
+	g.sample, g.sampled = processes(), time.Now()
 	go func() {
 		for c := range ch {
 			g.handle(c)
@@ -103,7 +110,10 @@ func (g *Guard) start() {
 		for range time.Tick(4 * time.Second) {
 			p := processes()
 			g.mu.Lock()
-			g.sample = p
+			g.sample, g.sampled = p, time.Now()
+			if g.history = append(g.history, shot{g.sampled, p}); len(g.history) > 6 {
+				g.history = g.history[1:]
+			}
 			g.mu.Unlock()
 		}
 	}()
@@ -276,6 +286,10 @@ func (g *Guard) scanFast() {
 			continue
 		}
 		g.mark()
+		if g.stillGoing() {
+			g.correct(p)
+			return
+		}
 		g.mu.Lock()
 		for k, t := range g.hits {
 			if time.Since(t) > 20*time.Second {
@@ -414,6 +428,9 @@ func (g *Guard) mark() {
 	if time.Since(g.traced) > 20*time.Second {
 		g.trace = nil
 	}
+	if len(g.trace) == 0 {
+		g.base = rates(g.history)
+	}
 	g.traced = time.Now()
 	if len(g.trace) < 12 {
 		g.trace = append(g.trace, now)
@@ -421,7 +438,27 @@ func (g *Guard) mark() {
 	g.mu.Unlock()
 }
 
-func rank(shots []map[uint32]proc, need float64, ok func(proc) bool) []proc {
+type shot struct {
+	at   time.Time
+	list map[uint32]proc
+}
+
+func rates(h []shot) map[uint32]float64 {
+	out := map[uint32]float64{}
+	if len(h) < 2 {
+		return out
+	}
+	a, b := h[0], h[len(h)-1]
+	span := b.at.Sub(a.at).Seconds()
+	for pid, p := range b.list {
+		if q, ok := a.list[pid]; ok && q.Started.Equal(p.Started) && span > 0 {
+			out[pid] = float64(p.Writes-min(p.Writes, q.Writes)) / span
+		}
+	}
+	return out
+}
+
+func rank(shots []map[uint32]proc, seconds float64, base map[uint32]float64, need float64, ok func(proc) bool) []proc {
 	last := shots[len(shots)-1]
 	counted := false
 	for _, p := range last {
@@ -462,7 +499,8 @@ func rank(shots []map[uint32]proc, need float64, ok func(proc) bool) []proc {
 			if total == 0 || need > 5 && total < 50 || spans >= 4 && share < 0.4 {
 				continue
 			}
-			score += share*100 + float64(min(total, 40))/2
+			fresh := min(1, float64(total)/max(seconds, 0.1)/(base[pid]+0.5)/3)
+			score += share*100*fresh*fresh + float64(min(total, 20))/2
 		} else if need > 5 || young == 0 {
 			continue
 		}
@@ -482,6 +520,10 @@ func (g *Guard) suspect(need float64) (proc, bool) {
 	if time.Since(g.traced) < 20*time.Second {
 		shots = append(shots, g.trace...)
 	}
+	base, began := g.base, g.sampled
+	if len(g.trace) == 0 {
+		base = rates(g.history)
+	}
 	g.trace = nil
 	g.mu.Unlock()
 	shots = append(shots, processes())
@@ -489,12 +531,50 @@ func (g *Guard) suspect(need float64) (proc, bool) {
 		time.Sleep(60 * time.Millisecond)
 		shots = append(shots, processes())
 	}
-	for _, p := range rank(shots, need, suspectable) {
-		if !trusted(p) {
+	for _, p := range rank(shots, time.Since(began).Seconds(), base, need, suspectable) {
+		g.mu.Lock()
+		cleared := g.cleared[p.PID].Equal(p.Started) && !p.Started.IsZero()
+		g.mu.Unlock()
+		if !cleared && !trusted(p) {
 			return p, true
 		}
 	}
 	return proc{}, false
+}
+
+func (g *Guard) stillGoing() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if age := time.Since(g.caughtAt); g.caught == "" || age < 400*time.Millisecond || age > 8*time.Second {
+		return false
+	}
+	g.still++
+	return g.still >= 2
+}
+
+func (g *Guard) correct(path string) {
+	g.mu.Lock()
+	id := g.caught
+	g.caught, g.still = "", 0
+	name := ""
+	for i, f := range g.frozen {
+		if f.ID == id && control(f.PID, f.started, "resume") {
+			name = f.Name
+			if len(g.cleared) > 100 {
+				g.cleared = map[uint32]time.Time{}
+			}
+			g.cleared[f.PID] = f.started
+			g.frozen = append(g.frozen[:i:i], g.frozen[i+1:]...)
+			break
+		}
+	}
+	g.tripped = time.Time{}
+	g.hits = map[string]time.Time{}
+	g.mu.Unlock()
+	if name != "" {
+		g.store.log("info", "已放開 "+name, "凍結後檔案仍在被改寫，所以不是它，繼續尋找真正的程式", "")
+	}
+	g.trip(path, "短時間內有多個檔案內容變成無法辨識", 5)
 }
 
 func (g *Guard) trip(path, why string, need float64) {
@@ -516,6 +596,9 @@ func (g *Guard) trip(path, why string, need float64) {
 		found = false
 	}
 	if found && g.freeze(p, why) {
+		g.mu.Lock()
+		g.caught, g.caughtAt, g.still = g.frozen[0].ID, time.Now(), 0
+		g.mu.Unlock()
 		if !inDrill {
 			g.store.mu.Lock()
 			g.store.Blocked++

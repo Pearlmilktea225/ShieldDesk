@@ -112,7 +112,7 @@ type server struct {
 	update     *Updater
 }
 
-const version = "1.5.0"
+const version = "1.5.1"
 
 func (s *server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	same := func(a string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(s.pass)) == 1 }

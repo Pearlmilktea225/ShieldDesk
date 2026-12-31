@@ -24,7 +24,7 @@ $o=@{}
 if($s){$o.realtime=[bool]$s.RealTimeProtectionEnabled;$o.sigage=[int]$s.AntivirusSignatureAge}
 if($p){$o.cfa=[int]$p.EnableControlledFolderAccess -eq 1;$o.pua=[int]$p.PUAProtection -eq 1;$o.net=[int]$p.EnableNetworkProtection -eq 1}
 if($fa){$o.firewall=$f -eq 0}
-if($u){$o.updatedays=[int]((Get-Date).ToUniversalTime()-$u).TotalDays}
+if($u -and $u.Year -gt 2000){$o.updatedays=[int]((Get-Date).ToUniversalTime()-$u).TotalDays}
 $h=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced').HideFileExt
 $o.ext=$h -eq 0
 $o|ConvertTo-Json -Compress`
@@ -81,9 +81,9 @@ func elevated(script string) error {
 }
 
 func (g *Guard) isolate(on bool) error {
-	script := "Get-NetAdapter -Physical | Where-Object Status -eq Up | Disable-NetAdapter -Confirm:$false"
+	script := "Get-NetAdapter -Physical | Where-Object Status -eq Up | Disable-NetAdapter -Confirm:$false -ErrorAction SilentlyContinue"
 	if !on {
-		script = "Get-NetAdapter -Physical | Where-Object Status -eq Disabled | Enable-NetAdapter -Confirm:$false"
+		script = "Get-NetAdapter -Physical | Where-Object Status -eq Disabled | Enable-NetAdapter -Confirm:$false -ErrorAction SilentlyContinue"
 	}
 	if err := elevated(script); err != nil {
 		return err
@@ -169,7 +169,8 @@ func leakRange(prefix string) (string, error) {
 func fixes() map[string][2]string {
 	exe, _ := os.Executable()
 	q := quote(exe)
-	each := "Get-NetAdapter -Physical | Where-Object Status -eq Up | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex "
+	each := "$n = 0; foreach ($i in @((Get-NetRoute -DestinationPrefix 0.0.0.0/0 -ErrorAction SilentlyContinue).ifIndex | Sort-Object -Unique)) { try { Set-DnsClientServerAddress -InterfaceIndex $i "
+	done := " -ErrorAction Stop; $n++ } catch { } }; if ($n -eq 0) { exit 1 }; Clear-DnsClientCache"
 	return map[string][2]string{
 		"realtime": {"Set-MpPreference -DisableRealtimeMonitoring $false", ""},
 		"sigage":   {"Update-MpSignature", ""},
@@ -177,7 +178,7 @@ func fixes() map[string][2]string {
 		"cfa":      {"Add-MpPreference -ControlledFolderAccessAllowedApplications " + q + "; Set-MpPreference -EnableControlledFolderAccess Enabled", "Set-MpPreference -EnableControlledFolderAccess Disabled"},
 		"pua":      {"Set-MpPreference -PUAProtection Enabled", "Set-MpPreference -PUAProtection Disabled"},
 		"net":      {"Set-MpPreference -EnableNetworkProtection Enabled", "Set-MpPreference -EnableNetworkProtection Disabled"},
-		"dns":      {each + "-ServerAddresses 1.1.1.2,1.0.0.2,2606:4700:4700::1112,2606:4700:4700::1002 }; Clear-DnsClientCache", each + "-ResetServerAddresses }; Clear-DnsClientCache"},
+		"dns":      {each + "-ServerAddresses 1.1.1.2,1.0.0.2,2606:4700:4700::1112,2606:4700:4700::1002" + done, each + "-ResetServerAddresses" + done},
 	}
 }
 
