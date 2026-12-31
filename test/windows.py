@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 import zipfile
@@ -61,6 +62,24 @@ class App:
 
 
 a = App()
+expected = {"unknown.exe", "svchost.exe", "vssadmin.exe", "ShieldDesk.exe"}
+wrongly = []
+
+
+def watch():
+    while True:
+        try:
+            for x in a.state()["frozen"]:
+                if x["name"] not in expected:
+                    a.do("resume", x["id"])
+                    wrongly.append(x["name"] + " " + x["path"] + " " + x["why"])
+                    result("froze an innocent program", False, wrongly[-1])
+        except Exception:
+            pass
+        time.sleep(0.4)
+
+
+threading.Thread(target=watch, daemon=True).start()
 s = a.state()
 result("start", s["on"] and not s["broken"] and s["canaries"] >= 8, {k: s[k] for k in ("dirs", "broken", "canaries", "startup")})
 
