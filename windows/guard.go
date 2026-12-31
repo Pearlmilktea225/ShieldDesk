@@ -58,6 +58,8 @@ type Guard struct {
 	folders  map[string]bool
 	busy     bool
 	vault    *Vault
+	trace    []map[uint32]proc
+	traced   time.Time
 	conns    []Conn
 	out      Export
 	began    time.Time
@@ -273,6 +275,7 @@ func (g *Guard) scanFast() {
 		if !looksEncrypted(p) {
 			continue
 		}
+		g.mark()
 		g.mu.Lock()
 		for k, t := range g.hits {
 			if time.Since(t) > 20*time.Second {
@@ -401,47 +404,97 @@ func suspectable(p proc) bool {
 	return true
 }
 
-func (g *Guard) suspect(need float64) (proc, bool) {
+func trusted(p proc) bool {
+	return !hosts[strings.ToLower(p.Name)] && signature(p.Path) == "valid"
+}
+
+func (g *Guard) mark() {
+	now := processes()
 	g.mu.Lock()
-	old := g.sample
+	if time.Since(g.traced) > 20*time.Second {
+		g.trace = nil
+	}
+	g.traced = time.Now()
+	if len(g.trace) < 12 {
+		g.trace = append(g.trace, now)
+	}
 	g.mu.Unlock()
-	first := processes()
-	time.Sleep(110 * time.Millisecond)
-	second := processes()
+}
+
+func rank(shots []map[uint32]proc, need float64, ok func(proc) bool) []proc {
+	last := shots[len(shots)-1]
+	counted := false
+	for _, p := range last {
+		counted = counted || p.Writes > 0
+	}
 	type cand struct {
 		p     proc
 		score float64
 	}
 	var list []cand
-	counted := false
-	for _, p := range second {
-		counted = counted || p.Writes > 0
-	}
-	for pid, p := range second {
-		if !suspectable(p) {
+	for pid, p := range last {
+		if !ok(p) {
 			continue
 		}
-		recent := float64(p.Writes - min(p.Writes, first[pid].Writes))
-		since := float64(p.Writes - min(p.Writes, old[pid].Writes))
-		if counted && recent+since == 0 {
-			continue
-		}
-		score := recent*4 + since
-		if time.Since(p.Started) < 2*time.Minute {
-			score += 5
-			if time.Since(p.Started) < 20*time.Second {
-				score += 5
+		total, active, spans := uint64(0), 0, 0
+		for i := 1; i < len(shots); i++ {
+			before, had := shots[i-1][pid]
+			after, has := shots[i][pid]
+			if !has || had && !before.Started.Equal(after.Started) {
+				continue
+			}
+			spans++
+			d := after.Writes - min(after.Writes, before.Writes)
+			total += d
+			if d > 0 {
+				active++
 			}
 		}
-		if score >= need {
-			list = append(list, cand{p, score})
+		young := 0.0
+		if age := time.Since(p.Started); age < 20*time.Second {
+			young = 20
+		} else if age < 2*time.Minute {
+			young = 10
 		}
-	}
-	if len(list) == 0 {
-		return proc{}, false
+		score := young
+		if counted {
+			share := float64(active) / float64(max(spans, 1))
+			if total == 0 || need > 5 && total < 50 || spans >= 4 && share < 0.4 {
+				continue
+			}
+			score += share*100 + float64(min(total, 40))/2
+		} else if need > 5 || young == 0 {
+			continue
+		}
+		list = append(list, cand{p, score})
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].score > list[j].score })
-	return list[0].p, true
+	out := []proc{}
+	for _, c := range list {
+		out = append(out, c.p)
+	}
+	return out
+}
+
+func (g *Guard) suspect(need float64) (proc, bool) {
+	g.mu.Lock()
+	shots := []map[uint32]proc{g.sample}
+	if time.Since(g.traced) < 20*time.Second {
+		shots = append(shots, g.trace...)
+	}
+	g.trace = nil
+	g.mu.Unlock()
+	shots = append(shots, processes())
+	for i := 0; i < 3; i++ {
+		time.Sleep(60 * time.Millisecond)
+		shots = append(shots, processes())
+	}
+	for _, p := range rank(shots, need, suspectable) {
+		if !trusted(p) {
+			return p, true
+		}
+	}
+	return proc{}, false
 }
 
 func (g *Guard) trip(path, why string, need float64) {

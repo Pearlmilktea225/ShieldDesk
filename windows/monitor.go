@@ -164,6 +164,9 @@ func (g *Guard) checkProcess(pid uint32) {
 	if !ok {
 		return
 	}
+	if suspectable(p) {
+		go signature(p.Path)
+	}
 	line := commandLine(pid)
 	level, why := judge(p.Name, p.Path, line)
 	if level == "ok" {
