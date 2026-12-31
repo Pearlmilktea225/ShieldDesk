@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import http.client
 import http.cookiejar
@@ -419,6 +420,9 @@ for _ in range(20):
     except Exception:
         time.sleep(1)
 result("automatic update", before == "1.0.0" and after == ready["latest"] and not old.with_name(old.name + ".old").exists(), [before, after, started, sorted(x.name for x in old.parent.iterdir())])
+seen = subprocess.run(["powershell", "-NoProfile", "-Command", f"$s = Get-AuthenticodeSignature '{old}'; $s.Status; [Convert]::ToBase64String($s.SignerCertificate.RawData)"], capture_output=True, text=True).stdout.split()
+pin = json.loads(Path("release/signers.json").read_text())["windows_apple_signer"]
+result("updated file is signed", len(seen) == 2 and seen[0] in ("UnknownError", "NotTrusted") and hashlib.sha256(base64.b64decode(seen[1])).hexdigest() == pin, seen[:1])
 if after:
     a.do("quit")
     time.sleep(3)
