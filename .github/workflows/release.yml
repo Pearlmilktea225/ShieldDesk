@@ -25,7 +25,17 @@ jobs:
           GOARCH: amd64
           CGO_ENABLED: "0"
           GOTOOLCHAIN: local
-        run: go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o ../ShieldDesk.exe .
+        run: go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o ../plain.exe .
+      - name: Attach signature
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq osslsigncode
+          osslsigncode attach-signature -sigin release/ShieldDesk.p7 -CAfile release/signer.pem -in plain.exe -out ShieldDesk.exe
+          osslsigncode verify -CAfile release/signer.pem -in ShieldDesk.exe
+          openssl smime -verify -inform der -in release/ShieldDesk-DNS.mobileconfig -CAfile release/signer.pem -purpose any -out profile.xml
+          cmp profile.xml apple/*.mobileconfig
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --min-sdk-version 28 --print-certs release/ShieldDesk.apk | tee certs.txt
+          grep -q "$(jq -r .android_signer release/signers.json)" certs.txt
       - name: Match signed hash
         run: echo "$(jq -r .sha256 release/update.json)  ShieldDesk.exe" | sha256sum --check
       - name: Publish
@@ -33,5 +43,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(jq -r .version release/update.json)"
-          cp apple/*.mobileconfig ShieldDesk-DNS.mobileconfig
-          gh release create "v$version" --target "$GITHUB_SHA" --title "ShieldDesk $version" --notes-file release/notes.md ShieldDesk.exe release/ShieldDesk.apk release/update.json ShieldDesk-DNS.mobileconfig
+          gh release create "v$version" --target "$GITHUB_SHA" --title "ShieldDesk $version" --notes-file release/notes.md ShieldDesk.exe release/ShieldDesk.apk release/update.json release/ShieldDesk-DNS.mobileconfig

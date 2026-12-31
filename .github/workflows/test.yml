@@ -28,7 +28,7 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: |
-          (cd windows && go vet . && go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o ../ShieldDesk.exe .)
+          (cd windows && go vet . && go test . && go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o ../ShieldDesk.exe .)
           (cd test/writer && go build -o ../../writer.exe .)
       - name: Test on Windows
         shell: bash
