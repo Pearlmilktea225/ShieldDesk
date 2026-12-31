@@ -244,6 +244,9 @@ for script in ("Get-NetAdapter | Format-Table Name,Status,HardwareInterface,ifIn
     x = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True)
     print("  diag", x.returncode, (x.stdout + x.stderr).strip().replace("\n", " / ")[:600], flush=True)
 e = a.do("fix", "dns", True)
+for script in ("Get-DnsClientServerAddress | Where-Object ServerAddresses | ForEach-Object { $_.InterfaceAlias + ' ' + ($_.ServerAddresses -join ',') }", "Resolve-DnsName malware.testcategory.com -Type A | Out-String", "Resolve-DnsName malware.testcategory.com -Type A -Server 1.1.1.2 | Out-String", "(Get-NetRoute -DestinationPrefix 0.0.0.0/0).ifIndex", "[Net.Dns]::GetHostAddresses('malware.testcategory.com') | Out-String"):
+    x = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True)
+    print("  diag", x.returncode, (x.stdout + x.stderr).strip().replace("\n", " / ")[:600], flush=True)
 h = a.api("/api/harden?fresh=1")
 result("dns filter on", not e and h.get("dns") is True, [e, h.get("dns")])
 e = a.do("fix", "dns", False)
