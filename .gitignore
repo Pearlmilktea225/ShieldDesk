@@ -4,3 +4,6 @@
 *.key
 android/out/
 android/*.apk
+*.pass
+*.lineage
+*.idsig
