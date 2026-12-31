@@ -37,6 +37,8 @@
 	<string>惡意網址過濾</string>
 	<key>PayloadIdentifier</key>
 	<string>shielddesk.dns</string>
+	<key>PayloadOrganization</key>
+	<string>哥布林商人工作室</string>
 	<key>PayloadRemovalDisallowed</key>
 	<false/>
 	<key>PayloadType</key>
