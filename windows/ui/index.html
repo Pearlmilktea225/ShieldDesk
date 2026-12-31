@@ -62,16 +62,16 @@ code{font:13px Consolas,monospace;user-select:all}
 </style>
 </head>
 <body>
-<aside><strong>資安防護台</strong><nav id="nav"></nav><footer id="ver">1.5.1</footer></aside>
+<aside><strong>資安防護台</strong><nav id="nav"></nav><footer id="ver">1.6.0</footer></aside>
 <main><div id="view"></div></main>
 <div id="msg" role="status" hidden></div>
 <script>
 {
 const $=id=>document.getElementById(id);
 const el=(tag,o,...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(o||{}))k==='on'?n.onclick=v:k==='class'?n.className=v:v===false||v==null||n.setAttribute(k,v===true?'':v);n.append(...kids.flat().filter(x=>x!=null&&x!==false));return n};
-const icons={class:'M3 5h18v11H3zM8 20l4-4 4 4M7 9h6M7 12h10',home:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',log:'M5 6h14M5 12h14M5 18h9',held:'M4 8h16v12H4zM3 4h18v4H3zM10 12h4',backup:'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0',net:'M3 5h18v12H3zM8 21h8M12 17v4M7 9h4M7 12h7',pass:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',harden:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',test:'M9 3h6M10 3v6l-5 10h14L14 9V3',phone:'M8 3h8v18H8zM11 18h2'};
-const pages={home:'總覽',log:'事件紀錄',held:'隔離區',backup:'檔案備份',net:'程式連線',harden:'系統防護',link:'網址檢查',pass:'密碼檢查',test:'防護測試',class:'教學模式',phone:'手機與 Mac'};
-let S=null,H=null,page='home',last='',loading=false,working='',filter='all',link=null,C=null,D=null,leak=null,K=null,F=null,V=null,manual=false,finding=false;
+const icons={class:'M3 5h18v11H3zM8 20l4-4 4 4M7 9h6M7 12h10',home:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',log:'M5 6h14M5 12h14M5 18h9',held:'M4 8h16v12H4zM3 4h18v4H3zM10 12h4',backup:'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0',net:'M3 5h18v12H3zM8 21h8M12 17v4M7 9h4M7 12h7',pass:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',start:'M12 3v8M6.5 6.5a8 8 0 1 0 11 0',ext:'M9 4h6v4h4v6h-4v5H5v-5h4z',set:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',harden:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',test:'M9 3h6M10 3v6l-5 10h14L14 9V3',phone:'M8 3h8v18H8zM11 18h2'};
+const pages={home:'總覽',log:'事件紀錄',held:'隔離區',backup:'檔案備份',net:'程式連線',start:'開機啟動',ext:'瀏覽器擴充',harden:'系統防護',link:'網址檢查',pass:'密碼檢查',test:'防護測試',class:'教學模式',phone:'手機與 Mac',set:'設定'};
+let S=null,H=null,page='home',last='',loading=false,working='',filter='all',link=null,C=null,D=null,leak=null,K=null,F=null,V=null,manual=false,finding=false,X=null,Y=null;
 const call=async(path,body)=>{
 const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Shield':'1'},body:body?JSON.stringify(body):undefined});
 if(!r.ok)throw Error(r.status);return r.json();
@@ -119,11 +119,8 @@ table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],[
 ['可疑程式監控',state(off?'已暫停':'執行中',off?'warn':'ok'),'檢查每個新啟動的程式，冒充系統程式或刪除還原點就凍結',txt('連線',()=>go('net'))],
 ['隨身碟檢查',state(off?'已暫停':'執行中',off?'warn':'ok'),'插入時自動檢查偽裝資料夾和自動執行檔',''],
 ['檔案備份',state(S.vault.on?S.vault.full?'空間已滿':'執行中':'已停止',S.vault.on&&!S.vault.full?'ok':'warn'),S.vault.files+' 個檔案，使用 '+size(S.vault.bytes),txt('查看',()=>go('backup'))],
-['複製網址檢查',state(S.clipboard?'已開啟':'未開啟',S.clipboard?'ok':'warn'),'複製到可疑網址時立刻通知。只在這台電腦讀取剪貼簿，並用網站名稱查詢名單',txt(S.clipboard?'關閉':'開啟',()=>act('clipboard','',!S.clipboard))],
-['開機啟動監看',state('執行中','ok'),'目前 '+S.startup+' 個項目，連同工作排程一起監看',txt('管理',()=>act('fix','startup',true))],
-['系統防護',!H?state('讀取中','sub'):!known.length?state('無法讀取','sub'):state(miss?miss+' 項未達標':'全部開啟',miss?'warn':'ok'),'Windows 內建的防毒、防火牆、更新和網址過濾',txt('查看',()=>go('harden'))],
-['自動更新',state(S.update.state?{checking:'檢查中',downloading:'下載中',installing:'安裝中'}[S.update.state]:S.update.ready?'有新版本':S.autoupdate?'已開啟':'未開啟',S.update.ready||!S.autoupdate?'warn':'ok'),[S.update.fault?S.update.fault:S.update.ready?'可以更新到 '+S.update.latest:S.update.checked?['已是最新版本，檢查時間 ',when(S.update.checked)]:'每 6 小時檢查一次，只安裝通過簽章的版本',el('div',{},txt(S.autoupdate?'關閉自動更新':'開啟自動更新',()=>act('autoupdate','',!S.autoupdate)))].flat(),S.update.ready?txt('更新',()=>act('update'),{disabled:!!S.update.state}):txt('檢查',()=>act('updatecheck'),{disabled:!!S.update.state})],
-['開機時自動執行',state(S.autostart?'已開啟':'未開啟',S.autostart?'ok':'warn'),'登入 Windows 後在背景啟動資安防護台',txt(S.autostart?'關閉':'開啟',()=>act('autostart','',!S.autostart))]]),
+['開機啟動監看',state('執行中','ok'),'目前 '+S.startup+' 個項目，連同工作排程一起監看',txt('管理',()=>go('start'))],
+['系統防護',!H?state('讀取中','sub'):!known.length?state('無法讀取','sub'):state(miss?miss+' 項未達標':'全部開啟',miss?'warn':'ok'),'Windows 內建的防毒、防火牆、更新和網址過濾',txt('查看',()=>go('harden'))]]),
 el('h2',{},'最近事件'),S.events.length?eventTable(S.events.slice(0,6)):el('div',{class:'none'},'還沒有事件。下載檔案或執行防護測試後會出現在這裡。'),
 el('h2',{},'監控的資料夾'),table([['路徑']],S.dirs.map(d=>[d]))]},
 log(){
@@ -145,7 +142,7 @@ el('h2',{},'可以救回的檔案'),
 table([['檔案'],['狀態','72px'],['備份時間','92px'],['大小','84px'],['','60px',1]],D.slice(0,200).map(d=>[[d.path.split('\\').pop(),el('small',{},d.path)],el('span',{class:d.state==='damaged'?'high':'sub'},d.state==='damaged'?'損毀':'遺失'),when(d.time),size(d.size),txt('救回',async()=>{await act('recover',d.path,0,'已救回到原本的位置');loadD()})])),D.length>200&&el('p',{},'只顯示前 200 個。')],
 el('h2',{},'刪除備份'),el('p',{},'只刪除備份，不影響原本的檔案。刪除後無法復原。'),el('div',{style:'margin-top:10px'},btn(sure==='forget'?'再按一次確認刪除':'刪除全部備份',()=>{if(sure!=='forget'){sure='forget';draw();setTimeout(()=>{sure='';draw()},4000)}else{sure='';act('forget','',0,'已刪除全部備份').then(loadD)}},{disabled:!S.vault.files}))]},
 net(){
-const sg={valid:['簽章有效','ok'],system:['Windows 內建','ok'],none:['沒有簽章','warn'],invalid:['簽章無法信任','warn'],unknown:['無法讀取','sub']};
+const sg=signs;
 return[head('程式連線','目前正在連線或等待別人連入的程式。沒有簽章不等於有毒，自己寫的程式也會這樣顯示；不認識的才需要封鎖。',btn('重新讀取',loadC)),
 !C?el('div',{class:'none'},'讀取中。'):!C.length?el('div',{class:'none'},'目前沒有程式連線。'):table([['程式'],['簽章','104px'],['連線對象','210px'],['','76px',1]],C.map(c=>[[c.name,el('small',{},c.path)],el('span',{class:sg[c.sign][1]},sg[c.sign][0]),[c.count?c.count+' 個連線':'',c.remotes.map(x=>el('small',{},x)),c.listen.length?el('small',{},'等待連入：'+c.listen.join('、')):null,c.blocked?el('small',{class:'high'},'已封鎖對外連線'):null],working===c.path?el('span',{class:'sub'},'套用中'):c.sign==='system'?'':txt(c.blocked?'解除':'封鎖',()=>slow('firewall',c.path,!c.blocked),{disabled:!!working})]))]},
 pass(){
@@ -153,6 +150,21 @@ const input=el('input',{type:'password',id:'pw','aria-label':'要檢查的密碼
 const f=el('form',{},input,el('button',{class:'b'},'檢查'));f.onsubmit=e=>{e.preventDefault();checkPw(input.value)};
 return[head('密碼檢查','比對 Have I Been Pwned 收集的外洩密碼。密碼不會離開這個視窗，只會送出 SHA-1 雜湊的前 5 個字元。'),f,
 leak&&(leak.wait?el('div',{class:'none'},'查詢中。'):leak.error?el('div',{class:'none'},leak.error):[el('h1',{class:leak.n||leak.len<12?leak.n?'high':'warn':'ok'},leak.n?'已經外洩，不要再使用':leak.len<12?'沒有外洩紀錄，但太短':'沒有外洩紀錄'),el('p',{},leak.n?'在外洩資料裡出現過 '+leak.n.toLocaleString()+' 次。用過這組密碼的帳號都要更換。':leak.len<12?'只有 '+leak.len+' 個字元，建議加長到 12 個以上。':'只用在一個帳號，並開啟兩步驟驗證。')])]},
+start(){
+return[head('開機啟動','登入 Windows 後會自動執行的程式。不認識又沒有簽章的先停用，之後隨時可以恢復。',btn('重新讀取',loadX)),
+!X?el('div',{class:'none'},'讀取中。'):table([['程式'],['簽章','104px'],['位置','150px'],['','76px',1]],X.map(x=>[[x.name,x.on?null:el('small',{class:'warn'},'已停用'),el('small',{},x.command)],el('span',{class:signs[x.sign][1]},signs[x.sign][0]),x.where,x.mine?txt(x.on?'停用':'恢復',async()=>{await act('startup',x.id,!x.on);loadX()}):x.name==='ShieldDesk'?'':txt('系統設定',()=>act('fix','startup',true))]))]},
+ext(){
+const nm={high:['可疑','high'],warn:['留意','warn'],ok:['一般','sub']};
+return[head('瀏覽器擴充','擴充功能能看到你在網頁上輸入的內容，也是盜帳號的常見管道。要移除時，在瀏覽器的擴充功能頁面操作。',btn('重新讀取',loadY)),
+!Y?el('div',{class:'none'},'讀取中。'):!Y.length?el('div',{class:'none'},'Chrome、Edge 和 Brave 都沒有安裝擴充功能。'):table([['擴充功能'],['等級','56px'],['權限'],['瀏覽器','110px']],Y.map(x=>[[x.name,el('small',{},'版本 '+x.version),x.store?null:el('small',{class:'high'},'不是從官方商店安裝')],el('span',{class:nm[x.level][1]},nm[x.level][0]),x.powers.length?x.powers.map(p=>el('div',{},p)):el('span',{class:'sub'},'沒有高風險權限'),[x.browser,el('small',{},x.profile)]]))]},
+set(){
+const state=(t,c)=>el('span',{class:c},t);
+return[head('設定'),table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],[
+['開機時自動執行',state(S.autostart?'已開啟':'未開啟',S.autostart?'ok':'warn'),'登入 Windows 後在背景啟動資安防護台',txt(S.autostart?'關閉':'開啟',()=>act('autostart','',!S.autostart))],
+['自動更新',state(S.update.state?{checking:'檢查中',downloading:'下載中',installing:'安裝中'}[S.update.state]:S.update.ready?'有新版本':S.autoupdate?'已開啟':'未開啟',S.update.ready||!S.autoupdate?'warn':'ok'),[S.update.fault?S.update.fault:S.update.ready?'可以更新到 '+S.update.latest:S.update.checked?['已是最新版本，檢查時間 ',when(S.update.checked)]:'每 6 小時檢查一次，只安裝通過簽章的版本',el('div',{},txt(S.autoupdate?'關閉自動更新':'開啟自動更新',()=>act('autoupdate','',!S.autoupdate)))].flat(),S.update.ready?txt('更新',()=>act('update'),{disabled:!!S.update.state}):txt('檢查',()=>act('updatecheck'),{disabled:!!S.update.state})],
+['複製網址檢查',state(S.clipboard?'已開啟':'未開啟',S.clipboard?'ok':'warn'),'複製到可疑網址時立刻通知。只在這台電腦讀取剪貼簿，並用網站名稱查詢名單',txt(S.clipboard?'關閉':'開啟',()=>act('clipboard','',!S.clipboard))],
+['雲端病毒查詢',state(S.cloud?'已開啟':'未開啟',S.cloud?'ok':'warn'),'下載的程式會送出 SHA-1 指紋，向 Team Cymru 查詢有沒有惡意紀錄。不會上傳檔案',txt(S.cloud?'關閉':'開啟',()=>act('cloud','',!S.cloud))],
+['右鍵選單掃描',state(S.menu?'已開啟':'未開啟',S.menu?'ok':'sub'),'在檔案、資料夾或磁碟上按右鍵，選「用資安防護台掃描」。Windows 11 要先按「顯示其他選項」',txt(S.menu?'關閉':'開啟',()=>act('menu','',!S.menu))]])]},
 harden(){return[head('系統防護','開啟或停用時，Windows 會詢問系統管理員權限。學校或公司的電腦請先問管理人員。',btn(loading?'讀取中':'重新讀取',()=>load(true),{disabled:loading})),
 H?table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],items.map(([k,t,d,undo])=>{const v=H[k],g=v!==undefined&&good(k,v);return[t,el('span',{class:v===undefined?'sub':g?'ok':'warn'},label(k,v)),d,working===k?el('span',{class:'sub'},'套用中'):v===undefined?'':g?(undo?txt('停用',()=>fix(k,false),{disabled:!!working}):''):txt(k==='updatedays'?'前往更新':k==='sigage'?'更新':'開啟',()=>fix(k,true),{disabled:!!working})]})):el('div',{class:'none'},'正在讀取 Windows 設定，第一次需要幾秒。')]},
 link(){
@@ -208,13 +220,16 @@ el('h2',{},'iPhone 與 iPad'),el('ol',{},el('li',{},'把附帶的「惡意網址
 el('h2',{},'Mac'),el('ol',{},el('li',{},'點兩下同一個「惡意網址過濾.mobileconfig」'),el('li',{},'到「系統設定」搜尋「描述檔」，確認後安裝')),
 el('h2',{},'確認有沒有生效'),el('p',{},'在手機瀏覽器打開 ',el('code',{},'malware.testcategory.com'),'。這是 Cloudflare 提供的測試網址，過濾生效時會打不開。學校網路如果擋住加密 DNS，會連不上網，把設定改回自動即可。')]}
 };
+const signs={valid:['簽章有效','ok'],system:['Windows 內建','ok'],none:['沒有簽章','warn'],invalid:['簽章無法信任','warn'],unknown:['無法判斷','sub']};
+const loadX=async()=>{try{X=await call('/api/startup')}catch{}if(page==='start')draw()};
+const loadY=async()=>{try{Y=await call('/api/extensions')}catch{}if(page==='ext')draw()};
 const loadC=async()=>{try{C=await call('/api/conns')}catch{}if(page==='net')draw()};
 const loadV=async()=>{try{V=await call('/api/drives')}catch{}if(page==='backup')draw()};
 const loadD=async()=>{try{D=await call('/api/damaged')}catch{}if(page==='backup')draw()};
 const slow=async(a,id,on)=>{working=id||a;draw();try{const x=await call('/api/do',{act:a,id,on});say(x.error||'設定已套用')}catch{gone()}working='';await poll();if(a==='firewall')await loadC();else draw()};
 let sure='';
 const runCheck=async()=>{K='run';draw();try{K=await call('/api/check')}catch{K=null;say('檢查沒有完成')}if(page==='test')draw()};
-const copyCheck=async()=>{const t='資安防護台 1.5.1 自我檢查\n'+navigator.userAgent+'\n'+K.map(c=>(c.result==='ok'?'正常':'異常')+'  '+c.name+'：'+c.detail).join('\n');try{await navigator.clipboard.writeText(t);say('已複製報告')}catch{say('無法複製，請改用截圖')}};
+const copyCheck=async()=>{const t='資安防護台 1.6.0 自我檢查\n'+navigator.userAgent+'\n'+K.map(c=>(c.result==='ok'?'正常':'異常')+'  '+c.name+'：'+c.detail).join('\n');try{await navigator.clipboard.writeText(t);say('已複製報告')}catch{say('無法複製，請改用截圖')}};
 const checkPw=async v=>{
 if(!v){leak={error:'先輸入要檢查的密碼。'};return draw()}
 const me=leak={wait:true};draw();
@@ -295,10 +310,10 @@ $('view').replaceChildren(...[...asks(),...views[page]()].flat().filter(Boolean)
 for(const[i,v]of Object.entries(was)){const n=$(i);if(n)n.type==='checkbox'?n.checked=v:n.value=v}
 if(hot&&$(hot)){$(hot).focus();try{$(hot).setSelectionRange(at,at)}catch{}}
 };
-const go=k=>{page=k;draw();document.querySelector('main').scrollTop=0;if(k==='harden'&&!H)load();if(k==='net')loadC();if(k==='backup'){loadD();loadV()};if(k!=='pass')leak=null;if(k==='class'){F=null;draw();find()}};
+const go=k=>{page=k;draw();document.querySelector('main').scrollTop=0;if(k==='harden'&&!H)load();if(k==='net')loadC();if(k==='start')loadX();if(k==='ext')loadY();if(k==='backup'){loadD();loadV()};if(k!=='pass')leak=null;if(k==='class'){F=null;draw();find()}};
 let miss=0,shown='';
 const poll=async()=>{try{const s=await call('/api/state');miss=0;const j=JSON.stringify(s);if(j!==last){last=j;S=JSON.parse(j.replace(/[\u202a-\u202e\u2066-\u2069]/g,'□'));const n=(s.class.asks||[]).map(a=>a.id).join()+(s.class.message||'');if(document.activeElement?.tagName!=='SELECT'&&(page!=='link'&&page!=='pass'||n!==shown))draw();shown=n}}catch{if(++miss>2)gone()}};
-$('ver').replaceChildren('版本 1.5.1',el('br'),txt('結束防護',()=>act('quit','',0)));
+$('ver').replaceChildren('版本 1.6.0',el('br'),txt('結束防護',()=>act('quit','',0)));
 const loop=setInterval(()=>{if(!document.hidden)poll()},1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 poll().then(()=>load());
