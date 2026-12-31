@@ -1,7 +1,12 @@
+import hashlib
+import http.client
 import http.cookiejar
 import json
 import os
+import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import threading
@@ -62,7 +67,7 @@ class App:
 
 
 a = App()
-expected = {"unknown.exe", "svchost.exe", "vssadmin.exe", "ShieldDesk.exe"}
+expected = {"busy.exe", "unknown.exe", "svchost.exe", "vssadmin.exe", "ShieldDesk.exe"}
 wrongly = []
 
 
@@ -123,11 +128,16 @@ result("no false alarm", not s["frozen"], [e["title"] for e in s["events"][:4]])
 result("backup", s["vault"]["files"] >= 90, s["vault"])
 unknown = home / "unknown.exe"
 shutil.copy(writer, unknown)
+busy = home / "busy.exe"
+shutil.copy(writer, busy)
+noise = subprocess.Popen([str(busy), "busy", str(home / "busy.log")])
+time.sleep(6)
 p = subprocess.Popen([str(unknown), "write", str(work)])
 f = a.wait(lambda s: s["frozen"], 20) or []
 time.sleep(1)
 lost = sum((work / n).read_bytes() != b for n, b in source.items())
-result("freeze unknown writer", any(x["pid"] == p.pid for x in f) and lost < 30, {"frozen": [x["name"] for x in f], "lost": lost})
+result("freeze unknown writer", len(f) == 1 and f[0]["pid"] == p.pid and lost < 30, {"frozen": [x["name"] for x in f], "lost": lost})
+noise.kill()
 for x in f:
     a.do("kill", x["id"])
 time.sleep(1)
@@ -197,8 +207,40 @@ result("update check", not e, [e, a.state()["update"]])
 find = a.api("/api/class", {"act": "open", "pass": "test-password-1", "name": "test"})["error"]
 k = a.state()["class"]
 result("group opens", not find and k["role"] == "teacher", [find, k.get("code")])
+u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+u.settimeout(5)
+u.sendto(b"SHIELDDESK1 0123456789abcdef", ("127.0.0.1", 47811))
+try:
+    beacon = json.loads(u.recv(2048))
+    code = k["code"].replace("-", "")
+    number = 0
+    for ch in code:
+        number = number * 32 + "0123456789ABCDEFGHJKMNPQRSTVWXYZ".index(ch)
+    raw = number.to_bytes(10, "big")
+    host = ".".join(map(str, raw[:4]))
+    context = ssl.create_default_context()
+    context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+
+    def post(path, body):
+        c = http.client.HTTPSConnection(host, 47810, context=context, timeout=10)
+        c.connect()
+        assert hashlib.sha256(c.sock.getpeercert(True)).hexdigest() == beacon["print"]
+        c.request("POST", path, json.dumps(body))
+        return json.loads(c.getresponse().read() or b"null")
+
+    token = post("/join", {"name": "05"})["token"]
+    post("/sync", {"token": token, "status": {"guard": True}, "results": []})
+    pupils = a.state()["class"]["pupils"]
+    a.api("/api/class", {"act": "send", "ids": [pupils[0]["id"]], "do": "scan"})
+    got = post("/sync", {"token": token, "status": {"guard": True}, "results": []})
+    result("group connection", beacon["name"] == "test" and pupils[0]["name"] == "05" and got["cmds"][0]["act"] == "scan", got)
+except Exception as x:
+    result("group connection", False, repr(x))
 a.api("/api/class", {"act": "leave"})
 
+for script in ("Get-NetAdapter | Format-Table Name,Status,HardwareInterface,ifIndex | Out-String", "$ErrorActionPreference='Stop'; Get-NetAdapter -Physical | Where-Object Status -eq Up | ForEach-Object { $_.ifIndex }", "$ErrorActionPreference='Stop'; Clear-DnsClientCache; 'cleared'"):
+    x = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True)
+    print("  diag", x.returncode, (x.stdout + x.stderr).strip().replace("\n", " / ")[:600], flush=True)
 e = a.do("fix", "dns", True)
 h = a.api("/api/harden?fresh=1")
 result("dns filter on", not e and h.get("dns") is True, [e, h.get("dns")])
@@ -214,5 +256,39 @@ a.do("quit")
 time.sleep(4)
 hidden = [str(x) for d in (downloads, documents, home / "Desktop", home / "Pictures") for x in d.glob("*帳務備份*")]
 result("clean exit", a.p.poll() is not None and not hidden, hidden)
+source_dir, old = Path("old-src").resolve(), Path("old-app").resolve() / "ShieldDesk.exe"
+shutil.copytree("windows", source_dir)
+main = source_dir / "main.go"
+main.write_text(re.sub(r'const version = ".*"', 'const version = "1.0.0"', main.read_text(encoding="utf-8")), encoding="utf-8")
+old.parent.mkdir()
+subprocess.run(["go", "build", "-trimpath", "-ldflags", "-H windowsgui", "-o", str(old), "."], cwd=source_dir, check=True)
+if (data / "session").exists():
+    (data / "session").unlink()
+exe = str(old)
+a = App()
+before = a.state()["update"]["version"]
+first = a.p.pid
+check = a.do("updatecheck")
+ready = a.state()["update"]
+print("  update", before, check, ready, flush=True)
+try:
+    started = a.do("update")
+except Exception as x:
+    started = repr(x)
+time.sleep(15)
+after = None
+for _ in range(20):
+    try:
+        link = (data / "session").read_text()
+        a.base = link.split("/?")[0]
+        a.web.open(link).read()
+        after = a.state()["update"]["version"]
+        break
+    except Exception:
+        time.sleep(1)
+result("automatic update", before == "1.0.0" and after == ready["latest"] and not old.with_name(old.name + ".old").exists(), [before, after, started, sorted(x.name for x in old.parent.iterdir())])
+if after:
+    a.do("quit")
+    time.sleep(3)
 print("failed:", failed)
 sys.exit(1 if failed else 0)
