@@ -30,9 +30,11 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq osslsigncode
-          osslsigncode attach-signature -sigin release/ShieldDesk.p7 -CAfile release/signer.pem -in plain.exe -out ShieldDesk.exe
-          osslsigncode verify -CAfile release/signer.pem -in ShieldDesk.exe
-          openssl smime -verify -inform der -in release/ShieldDesk-DNS.mobileconfig -CAfile release/signer.pem -purpose any -out profile.xml
+          openssl pkcs7 -inform der -in release/ShieldDesk.p7 -print_certs -out signer.crt
+          test "$(openssl x509 -in signer.crt -outform der | sha256sum | cut -d' ' -f1)" = "$(jq -r .windows_apple_signer release/signers.json)"
+          osslsigncode attach-signature -sigin release/ShieldDesk.p7 -CAfile signer.crt -in plain.exe -out ShieldDesk.exe
+          osslsigncode verify -CAfile signer.crt -in ShieldDesk.exe
+          openssl smime -verify -inform der -in release/ShieldDesk-DNS.mobileconfig -CAfile signer.crt -purpose any -out profile.xml
           cmp profile.xml apple/*.mobileconfig
           "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --min-sdk-version 28 --print-certs release/ShieldDesk.apk | tee certs.txt
           grep -q "$(jq -r .android_signer release/signers.json)" certs.txt
