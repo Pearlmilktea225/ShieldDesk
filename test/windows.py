@@ -250,20 +250,44 @@ subprocess.run([exe, "-scan", str(forged)], timeout=30)
 hit = a.wait(lambda s: [x for x in s["events"] if x["path"] == str(forged)], 60)
 result("untrusted signature", "Microsoft" in made and bool(hit) and any("無法信任" in x["title"] + x["detail"] for x in hit), [made, hit])
 
+noise = subprocess.Popen([str(busy), "busy", str(home / "busy.log")])
+rounds = []
+for turn in range(5):
+    room = documents / f"shielddesk-round-{turn}"
+    room.mkdir()
+    files = {f"{i:02}.jpg": b"\xff\xd8\xff" + os.urandom(3000) for i in range(90)}
+    for name, body in files.items():
+        (room / name).write_bytes(body)
+    time.sleep(12)
+    p = subprocess.Popen([str(unknown), "write", str(room)])
+    a.wait(lambda s: [x for x in s["frozen"] if x["pid"] == p.pid], 20)
+    time.sleep(2)
+    f = a.state()["frozen"]
+    rounds.append(([x["name"] for x in f], sum((room / n).read_bytes() != b for n, b in files.items())))
+    for x in f:
+        a.do("kill", x["id"])
+    p.kill()
+    time.sleep(8)
+noise.kill()
+result("freeze every time", all(names == ["unknown.exe"] and lost < 30 for names, lost in rounds), rounds)
+
 etc = Path(os.environ["SystemRoot"]) / "System32/drivers/etc/hosts"
 etc.write_text(etc.read_text() + "\n# 中文註解\n6.6.6.6 www.facebook.com\n10.1.2.3 keep.example.test\n".encode("utf-8").decode("latin-1"), encoding="latin-1")
 settings = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings"
 subprocess.run(["reg", "add", settings, "/v", "ProxyServer", "/d", "6.6.6.6:8080", "/f"], check=True, capture_output=True)
 subprocess.run(["reg", "add", settings, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "1", "/f"], check=True, capture_output=True)
 subprocess.run(["reg", "add", settings, "/v", "AutoConfigURL", "/d", "http://evil.example/a.pac", "/f"], check=True, capture_output=True)
-subprocess.run(["powershell", "-NoProfile", "-Command", r"$c = New-SelfSignedCertificate -Subject 'CN=Fake Root' -CertStoreLocation Cert:\CurrentUser\My; $k = 'HKCU:\Software\Microsoft\SystemCertificates\Root\Certificates\' + $c.Thumbprint; New-Item $k -Force | Out-Null; $r = $c.RawData; $b = [BitConverter]::GetBytes(32) + [BitConverter]::GetBytes(1) + [BitConverter]::GetBytes($r.Length) + $r; Set-ItemProperty $k -Name Blob -Value ([byte[]]$b) -Type Binary"], check=True)
-kinds = {x["kind"]: x for x in a.api("/api/tamper")}
+subprocess.run(["powershell", "-NoProfile", "-Command", r"$c = New-SelfSignedCertificate -Subject 'CN=Microsoft Fake Root' -CertStoreLocation Cert:\LocalMachine\My; Export-Certificate -Cert $c -FilePath fake.cer | Out-Null; Import-Certificate -FilePath fake.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null"], check=True)
 told = a.wait(lambda s: {"網站位址被竄改", "代理伺服器被更改", "代理設定被更改", "新增了根憑證"} <= {x["title"] for x in s["events"]}, 40)
-result("notice tampering", {"hosts", "proxy", "script", "root"} <= set(kinds) and bool(told), list(kinds.values()))
-errors = [a.do("untamper", x["id"]) for x in a.api("/api/tamper") if x["name"] != "keep.example.test" and x["kind"] != "note"]
-left = [x["name"] for x in a.api("/api/tamper")]
+kinds = {x["kind"]: x for x in a.api("/api/tamper")}
+print("  event told", [x["title"] for x in a.state()["events"][:10]], flush=True)
+result("notice tampering", {"hosts", "proxy", "script", "machine"} <= set(kinds) and bool(told), list(kinds.values()))
+print("  event roots", [x["name"] for x in a.api("/api/tamper") if x["kind"] == "machine"], flush=True)
+fake = {"www.facebook.com", "根憑證 Microsoft Fake Root"}
+errors = [a.do("untamper", x["id"]) for x in a.api("/api/tamper") if x["name"] in fake or x["kind"] in ("proxy", "script")]
+left = [x["name"] for x in a.api("/api/tamper") if x["kind"] not in ("note", "machine") or x["name"] in fake]
 content = etc.read_bytes()
-result("undo tampering", not any(errors) and left == ["keep.example.test"] and b"# 6.6.6.6 www.facebook.com" in content and "中文註解".encode() in content, [errors, left, content[-160:]])
+result("undo tampering", len(errors) == 4 and not any(errors) and left == ["keep.example.test"] and b"# 6.6.6.6 www.facebook.com" in content and "中文註解".encode() in content, [errors, left, content[-160:]])
 
 letter = b"Authentication-Results: x; spf=fail; dmarc=fail\r\nFrom: \"PayPal\" <a@malware.testcategory.com>\r\nSubject: test\r\nContent-Type: text/html\r\n\r\n<a href='https://malware.testcategory.com/'>paypal.com</a>"
 request = urllib.request.Request(a.base + "/api/letter", letter, {"X-Shield": "1"})
