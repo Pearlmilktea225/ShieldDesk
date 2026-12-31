@@ -52,7 +52,8 @@ time{font-variant-numeric:tabular-nums;color:var(--sub)}
 .alert b{display:block;color:var(--red);font-weight:600}
 .alert small{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
 form{display:flex;gap:8px;margin:18px 0 22px}
-input:not([type=checkbox]){flex:1;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:6px 10px;min-height:34px}
+textarea{font:inherit;color:inherit;display:block;width:100%;box-sizing:border-box;margin-top:12px;resize:vertical}
+input:not([type=checkbox]),textarea{flex:1;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:6px 10px;min-height:34px}
 .host{font-size:17px;margin:0 0 14px;overflow-wrap:anywhere;color:var(--sub)}.host b{color:var(--ink);font-weight:600;border-bottom:2px solid}
 ol{margin:8px 0 0;padding-left:20px}li{padding:3px 0}
 code{font:13px Consolas,monospace;user-select:all}
@@ -62,16 +63,16 @@ code{font:13px Consolas,monospace;user-select:all}
 </style>
 </head>
 <body>
-<aside><strong>資安防護台</strong><nav id="nav"></nav><footer id="ver">1.6.0</footer></aside>
+<aside><strong>資安防護台</strong><nav id="nav"></nav><footer id="ver">1.7.0</footer></aside>
 <main><div id="view"></div></main>
 <div id="msg" role="status" hidden></div>
 <script>
 {
 const $=id=>document.getElementById(id);
 const el=(tag,o,...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(o||{}))k==='on'?n.onclick=v:k==='class'?n.className=v:v===false||v==null||n.setAttribute(k,v===true?'':v);n.append(...kids.flat().filter(x=>x!=null&&x!==false));return n};
-const icons={class:'M3 5h18v11H3zM8 20l4-4 4 4M7 9h6M7 12h10',home:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',log:'M5 6h14M5 12h14M5 18h9',held:'M4 8h16v12H4zM3 4h18v4H3zM10 12h4',backup:'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0',net:'M3 5h18v12H3zM8 21h8M12 17v4M7 9h4M7 12h7',pass:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',start:'M12 3v8M6.5 6.5a8 8 0 1 0 11 0',ext:'M9 4h6v4h4v6h-4v5H5v-5h4z',set:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',harden:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',test:'M9 3h6M10 3v6l-5 10h14L14 9V3',phone:'M8 3h8v18H8zM11 18h2'};
-const pages={home:'總覽',log:'事件紀錄',held:'隔離區',backup:'檔案備份',net:'程式連線',start:'開機啟動',ext:'瀏覽器擴充',harden:'系統防護',link:'網址檢查',pass:'密碼檢查',test:'防護測試',class:'教學模式',phone:'手機與 Mac',set:'設定'};
-let S=null,H=null,page='home',last='',loading=false,working='',filter='all',link=null,C=null,D=null,leak=null,K=null,F=null,V=null,manual=false,finding=false,X=null,Y=null;
+const icons={class:'M3 5h18v11H3zM8 20l4-4 4 4M7 9h6M7 12h10',home:'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',log:'M5 6h14M5 12h14M5 18h9',held:'M4 8h16v12H4zM3 4h18v4H3zM10 12h4',backup:'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0',net:'M3 5h18v12H3zM8 21h8M12 17v4M7 9h4M7 12h7',pass:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',start:'M12 3v8M6.5 6.5a8 8 0 1 0 11 0',ext:'M9 4h6v4h4v6h-4v5H5v-5h4z',tamper:'M4 7h11M4 12h7M4 17h5M14 17l2.5 2.5L21 14',set:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',harden:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',test:'M9 3h6M10 3v6l-5 10h14L14 9V3',phone:'M8 3h8v18H8zM11 18h2'};
+const pages={home:'總覽',log:'事件紀錄',held:'隔離區',backup:'檔案備份',net:'程式連線',start:'開機啟動',ext:'瀏覽器擴充',harden:'系統防護',tamper:'竄改檢查',link:'網址與訊息',pass:'密碼檢查',test:'防護測試',class:'教學模式',phone:'手機與 Mac',set:'設定'};
+let S=null,H=null,page='home',last='',loading=false,working='',filter='all',link=null,C=null,D=null,leak=null,K=null,F=null,V=null,manual=false,finding=false,X=null,Y=null,T=null,letter=null;
 const call=async(path,body)=>{
 const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Shield':'1'},body:body?JSON.stringify(body):undefined});
 if(!r.ok)throw Error(r.status);return r.json();
@@ -99,9 +100,15 @@ const items=[
 ['net','網路保護','Defender 阻擋程式連到惡意網址',1],
 ['cfa','受控資料夾存取','只允許信任的程式改寫文件和圖片。開發工具存檔被擋時，到 Windows 安全性個別允許',1],
 ['pua','封鎖可能不需要的程式','擋下綁架首頁、挖礦和夾帶廣告的安裝檔',1],
-['ext','顯示副檔名','看得出「成績單.pdf.exe」不是 PDF',1]];
+['ext','顯示副檔名','看得出「成績單.pdf.exe」不是 PDF',1],
+['rdp','遠端桌面','開著時，別人知道帳號密碼就能從網路操作這台電腦。平常有在用才開啟',1],
+['smb1','舊版檔案共用 SMB1','WannaCry 勒索病毒利用過的舊協定。很舊的印表機或網路硬碟可能需要'],
+['uac','系統管理員權限詢問','程式要更改系統時先問你。變更後要重新開機'],
+['autologin','登入時需要密碼','自動登入會把密碼存在電腦裡，拿到電腦的人也能直接使用'],
+['guest','來賓帳號','不需要密碼就能登入的帳號']];
+const words={rdp:['已關閉','開著','關閉'],smb1:['已關閉','開著','關閉'],guest:['已關閉','開著','關閉'],autologin:['需要','不需要','改成需要']};
 const good=(k,v)=>k==='sigage'?v<=3:k==='updatedays'?v<=35:v===true;
-const label=(k,v)=>v===undefined?'無法讀取':k==='sigage'||k==='updatedays'?(v<=0?'今天更新':v+' 天前更新'):v?'已開啟':'未開啟';
+const label=(k,v)=>v===undefined?'無法讀取':k==='sigage'||k==='updatedays'?(v<=0?'今天更新':v+' 天前更新'):words[k]?words[k][v?0:1]:v?'已開啟':'未開啟';
 const load=async fresh=>{if(loading)return;loading=true;draw();try{H=await call('/api/harden'+(fresh?'?fresh=1':''))}catch{}loading=false;draw()};
 const fix=async(id,on)=>{working=id;draw();try{const r=await call('/api/do',{act:'fix',id,on});say(r.error||(id==='updatedays'?'已打開 Windows Update':'設定已套用'))}catch{gone()}working='';await load(true)};
 const views={
@@ -111,7 +118,7 @@ const known=H?items.filter(i=>H[i[0]]!==undefined):[],miss=known.filter(i=>!good
 const state=(t,c)=>el('span',{class:c},t);
 const mins=Math.floor((Date.now()-S.began)/6e4);
 return[
-head(off?'防護已暫停':bad?'需要處理':'防護執行中',off?'檔案檢查和勒索監控都停止了。':'監控 '+S.dirs.length+' 個資料夾，本次已執行 '+(mins<60?mins+' 分鐘':Math.floor(mins/60)+' 小時 '+mins%60+' 分鐘')+'。關閉視窗後仍會在背景執行。',btn(S.busy?'掃描中':'立即掃描',()=>act('scan'),{disabled:S.busy}),btn(off?'開啟防護':'暫停',()=>act('guard','',off)),btn(working==='isolate'?'處理中':S.isolated?'恢復網路':'緊急斷網',()=>slow('isolate','',!S.isolated),{disabled:!!working,class:S.isolated?'b high':'b'})),
+head(off?'防護已暫停':bad?'需要處理':'防護執行中',off?'檔案檢查和勒索監控都停止了。':'監控 '+S.dirs.length+' 個資料夾，本次已執行 '+(mins<60?mins+' 分鐘':Math.floor(mins/60)+' 小時 '+mins%60+' 分鐘')+'。關閉視窗後仍會在背景執行。',btn(working==='report'?'製作中':'資安報告',()=>slow('report'),{disabled:!!working}),btn(S.busy?'掃描中':'立即掃描',()=>act('scan'),{disabled:S.busy}),btn(off?'開啟防護':'暫停',()=>act('guard','',off)),btn(working==='isolate'?'處理中':S.isolated?'恢復網路':'緊急斷網',()=>slow('isolate','',!S.isolated),{disabled:!!working,class:S.isolated?'b high':'b'})),
 ...frozen(),
 table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],[
 ['即時檔案檢查',state(off?'已暫停':'執行中',off?'warn':'ok'),'累計檢查 '+S.scanned+' 個檔案，攔截 '+S.blocked+' 個',''],
@@ -165,8 +172,13 @@ return[head('設定'),table([['項目','190px'],['狀態','110px'],['說明'],['
 ['複製網址檢查',state(S.clipboard?'已開啟':'未開啟',S.clipboard?'ok':'warn'),'複製到可疑網址時立刻通知。只在這台電腦讀取剪貼簿，並用網站名稱查詢名單',txt(S.clipboard?'關閉':'開啟',()=>act('clipboard','',!S.clipboard))],
 ['雲端病毒查詢',state(S.cloud?'已開啟':'未開啟',S.cloud?'ok':'warn'),'下載的程式會送出 SHA-1 指紋，向 Team Cymru 查詢有沒有惡意紀錄。不會上傳檔案',txt(S.cloud?'關閉':'開啟',()=>act('cloud','',!S.cloud))],
 ['右鍵選單掃描',state(S.menu?'已開啟':'未開啟',S.menu?'ok':'sub'),'在檔案、資料夾或磁碟上按右鍵，選「用資安防護台掃描」。Windows 11 要先按「顯示其他選項」',txt(S.menu?'關閉':'開啟',()=>act('menu','',!S.menu))]])]},
+tamper(){
+const nm={high:['危險','high'],warn:['留意','warn'],ok:['一般','sub']};
+return[head('竄改檢查','木馬會更改這些設定，把你帶到假網站或偷看瀏覽內容。每 20 秒檢查一次，被更改時會通知。',btn('重新讀取',loadT)),
+!T?el('div',{class:'none'},'讀取中。'):!T.length?el('div',{class:'none'},'網站位址、代理伺服器和根憑證都沒有被更改。'):table([['項目'],['等級','56px'],['說明'],['','76px',1]],T.map(t=>[t.name,el('span',{class:nm[t.level][1]},nm[t.level][0]),t.detail,t.kind==='note'?'':working===t.id?el('span',{class:'sub'},'處理中'):txt(sure===t.id?'確認移除':'移除',()=>{if(sure!==t.id){sure=t.id;draw();setTimeout(()=>{if(sure===t.id){sure='';draw()}},4000)}else{sure='';slow('untamper',t.id)}},{disabled:!!working})])),
+el('h2',{},'檢查的項目'),table([['項目','190px'],['被竄改的後果']],[['hosts 檔案','輸入正確的網址卻打開假網站，或是連不上防毒和更新'],['代理伺服器','瀏覽的內容先經過別人的伺服器'],['根憑證','假網站也會顯示安全連線的鎖頭']])]},
 harden(){return[head('系統防護','開啟或停用時，Windows 會詢問系統管理員權限。學校或公司的電腦請先問管理人員。',btn(loading?'讀取中':'重新讀取',()=>load(true),{disabled:loading})),
-H?table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],items.map(([k,t,d,undo])=>{const v=H[k],g=v!==undefined&&good(k,v);return[t,el('span',{class:v===undefined?'sub':g?'ok':'warn'},label(k,v)),d,working===k?el('span',{class:'sub'},'套用中'):v===undefined?'':g?(undo?txt('停用',()=>fix(k,false),{disabled:!!working}):''):txt(k==='updatedays'?'前往更新':k==='sigage'?'更新':'開啟',()=>fix(k,true),{disabled:!!working})]})):el('div',{class:'none'},'正在讀取 Windows 設定，第一次需要幾秒。')]},
+H?table([['項目','190px'],['狀態','110px'],['說明'],['','76px',1]],items.map(([k,t,d,undo])=>{const v=H[k],g=v!==undefined&&good(k,v);return[t,el('span',{class:v===undefined?'sub':g?'ok':'warn'},label(k,v)),d,working===k?el('span',{class:'sub'},'套用中'):v===undefined?'':g?(undo?txt(k==='rdp'?'開啟':'停用',()=>fix(k,false),{disabled:!!working}):''):txt(k==='updatedays'?'前往更新':k==='sigage'?'更新':words[k]?words[k][2]:'開啟',()=>fix(k,true),{disabled:!!working})]})):el('div',{class:'none'},'正在讀取 Windows 設定，第一次需要幾秒。')]},
 link(){
 const input=el('input',{type:'text',id:'url','aria-label':'網址',placeholder:'貼上網址',spellcheck:'false',autocomplete:'off'});input.value=link?.raw||'';
 const f=el('form',{},input,el('button',{class:'b'},'檢查'));f.onsubmit=e=>{e.preventDefault();check(input.value)};
@@ -179,7 +191,19 @@ out.push(el('h1',{class:lv,style:'margin-bottom:10px'},link.look==='wait'&&lv!==
 el('div',{class:'host'},link.pre,el('b',{},link.main),link.post),
 table([['檢查項目','190px'],['結果']],[['惡意網站名單',el('span',{class:l[1]},l[0])],...link.list.map(x=>[el('span',{class:x[0]},x[1]),x[2]])]),
 el('p',{style:'margin-top:12px'},'畫底線的部分才是真正的網站。新的詐騙網站可能還沒列入名單，登入和付款請從官方 App 進入。'));
-}return out},
+}
+const area=el('textarea',{id:'letter',rows:'7','aria-label':'訊息內容',placeholder:'貼上簡訊、LINE 訊息，或整封郵件的原始內容',spellcheck:'false'});area.value=letter?.raw||'';
+const file=el('input',{type:'file',accept:'.eml,.txt',id:'eml',hidden:true});file.onchange=()=>file.files[0]&&readLetter(file.files[0]);
+out.push(el('h2',{},'訊息檢查'),el('p',{},'檢查簡訊、聊天訊息和郵件。內容只在這台電腦分析，只有連結的網站名稱會送去查詢名單。Gmail 在郵件右上角的選單選「下載郵件」就能得到 .eml 檔。'),
+area,el('div',{class:'bar',style:'margin-top:10px'},btn(letter?.wait?'檢查中':'檢查訊息',()=>readLetter(area.value),{disabled:!!letter?.wait}),btn('打開 .eml 檔',()=>file.click(),{disabled:!!letter?.wait}),file));
+if(letter?.error)out.push(el('div',{class:'none'},letter.error));
+else if(letter?.list){
+const m=letter,lv=m.list.some(x=>x.level==='high')?'high':m.list.length?'warn':'ok',nm={high:['危險','high'],warn:['留意','warn']};
+out.push(el('h1',{class:lv,style:'margin:22px 0 10px'},{high:'很可能是詐騙',warn:'先查證再相信',ok:'沒有發現異常'}[lv]),
+m.mail?el('p',{},'寄件人：'+(m.from||'沒有填寫')+'。主旨：'+(m.subject||'沒有填寫')):null,
+m.list.length?table([['項目','210px'],['等級','56px'],['說明']],m.list.map(x=>[x.name,el('span',{class:nm[x.level][1]},nm[x.level][0]),x.detail])):null,
+el('p',{style:'margin-top:12px'},'檢查不到的詐騙手法還很多。牽涉到錢或帳號時，自己打開官方 App 或撥打 165 查證。'))}
+return out},
 test(){
 const d=S.drill;
 return[head('防護測試','確認攔截功能真的有作用。測試只使用程式自己建立的檔案。'),
@@ -222,14 +246,15 @@ el('h2',{},'確認有沒有生效'),el('p',{},'在手機瀏覽器打開 ',el('co
 };
 const signs={valid:['簽章有效','ok'],system:['Windows 內建','ok'],none:['沒有簽章','warn'],invalid:['簽章無法信任','warn'],unknown:['無法判斷','sub']};
 const loadX=async()=>{try{X=await call('/api/startup')}catch{}if(page==='start')draw()};
+const loadT=async()=>{try{T=await call('/api/tamper')}catch{}if(page==='tamper')draw()};
 const loadY=async()=>{try{Y=await call('/api/extensions')}catch{}if(page==='ext')draw()};
 const loadC=async()=>{try{C=await call('/api/conns')}catch{}if(page==='net')draw()};
 const loadV=async()=>{try{V=await call('/api/drives')}catch{}if(page==='backup')draw()};
 const loadD=async()=>{try{D=await call('/api/damaged')}catch{}if(page==='backup')draw()};
-const slow=async(a,id,on)=>{working=id||a;draw();try{const x=await call('/api/do',{act:a,id,on});say(x.error||'設定已套用')}catch{gone()}working='';await poll();if(a==='firewall')await loadC();else draw()};
+const slow=async(a,id,on)=>{working=id||a;draw();try{const x=await call('/api/do',{act:a,id,on});say(x.error||'設定已套用')}catch{gone()}working='';await poll();if(a==='firewall')await loadC();else if(a==='untamper')await loadT();else draw()};
 let sure='';
 const runCheck=async()=>{K='run';draw();try{K=await call('/api/check')}catch{K=null;say('檢查沒有完成')}if(page==='test')draw()};
-const copyCheck=async()=>{const t='資安防護台 1.6.0 自我檢查\n'+navigator.userAgent+'\n'+K.map(c=>(c.result==='ok'?'正常':'異常')+'  '+c.name+'：'+c.detail).join('\n');try{await navigator.clipboard.writeText(t);say('已複製報告')}catch{say('無法複製，請改用截圖')}};
+const copyCheck=async()=>{const t='資安防護台 1.7.0 自我檢查\n'+navigator.userAgent+'\n'+K.map(c=>(c.result==='ok'?'正常':'異常')+'  '+c.name+'：'+c.detail).join('\n');try{await navigator.clipboard.writeText(t);say('已複製報告')}catch{say('無法複製，請改用截圖')}};
 const checkPw=async v=>{
 if(!v){leak={error:'先輸入要檢查的密碼。'};return draw()}
 const me=leak={wait:true};draw();
@@ -241,6 +266,13 @@ if(leak===me)leak={n:row?+row.split(':')[1]:0,len:[...v].length};
 }catch{if(leak===me)leak={error:'查詢失敗，請檢查網路。'}}
 draw();
 };
+const readLetter=async v=>{
+const raw=typeof v==='string'?v:'';
+if(typeof v==='string'&&!v.trim()){letter={raw,error:'先貼上要檢查的內容。'};return draw()}
+if(v.size>11e6){letter={raw,error:'檔案太大，請改貼上信件文字。'};return draw()}
+const me=letter={raw,wait:true};const old=$('letter');if(old)old.value=raw;draw();
+try{const r=await fetch('/api/letter',{method:'POST',headers:{'X-Shield':'1'},body:v});if(!r.ok)throw 0;const x=await r.json();if(letter===me)letter={...x,raw}}catch{if(letter===me)letter={raw,error:'檢查沒有完成，請再試一次。'}}
+if(page==='link')draw()};
 const lessons=[
 ['認識攻擊',['釣魚連結騙你自己交出密碼','木馬偽裝成正常檔案，執行後偷資料','勒索病毒把檔案鎖住，再要求付錢'],'home','看總覽'],
 ['看穿假網址',['真正的網站是第一個斜線前的最後一段','貼上 https://www.apple.com.id-verify.example/login 看看結果','登入和付款從官方 App 進入'],'link','打開網址檢查'],
@@ -255,7 +287,7 @@ const steps=(n,f)=>{n=Math.min(n,lessons.length-1);return el('div',{class:'bar'}
 const find=async()=>{if(finding||page!=='class'||!S||S.class.role||working||document.hidden)return;finding=true;try{const x=await call('/api/find'),n=JSON.stringify(x)!==JSON.stringify(F);if(!S.class.role&&!working){F=x;if(n&&page==='class')draw()}}catch{}finding=false};
 setInterval(find,4000);
 const cls=async(q,w)=>{if(w){working=w;draw()}try{const x=await call('/api/class',q);if(x.error)say(x.error)}catch{gone()}if(w)working='';last='';await poll();if(S)draw()};
-const acts={guard:'開啟即時防護',autostart:'開啟開機時自動執行',backup:'開啟檔案備份',clipboard:'開啟複製網址檢查',scan:'掃描資料夾',drill:'執行勒索演練',check:'執行自我檢查','fix:ext':'顯示副檔名','fix:realtime':'開啟即時防毒','fix:sigage':'更新病毒碼','fix:firewall':'開啟防火牆','fix:dns':'開啟惡意網址過濾','fix:net':'開啟網路保護','fix:cfa':'開啟受控資料夾存取','fix:pua':'封鎖可能不需要的程式'};
+const acts={guard:'開啟即時防護',autostart:'開啟開機時自動執行',backup:'開啟檔案備份',clipboard:'開啟複製網址檢查',scan:'掃描資料夾',drill:'執行勒索演練',check:'執行自我檢查','fix:ext':'顯示副檔名','fix:realtime':'開啟即時防毒','fix:sigage':'更新病毒碼','fix:firewall':'開啟防火牆','fix:dns':'開啟惡意網址過濾','fix:net':'開啟網路保護','fix:cfa':'開啟受控資料夾存取','fix:pua':'封鎖可能不需要的程式','fix:rdp':'關閉遠端桌面','fix:smb1':'關閉舊版檔案共用 SMB1'};
 const teacher=k=>{
 const live=k.pupils.filter(p=>!p.seen),ids=new Set(k.pupils.map(p=>p.id));
 picked=new Set([...picked].filter(i=>ids.has(i)));
@@ -304,16 +336,16 @@ const draw=()=>{
 if(!S)return;
 $('nav').replaceChildren(...Object.entries(pages).map(([k,t])=>{const b=el('button',{type:'button','aria-current':k===page?'page':null,title:t,on:()=>go(k)});b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>';b.append(el('span',{},t));if(k==='held'&&S.held.length)b.append(el('em',{},String(S.held.length)));return b}));
 const was={};let hot=null,at=0;
-document.querySelectorAll('#view input[id]').forEach(i=>{if(!i.id.startsWith('t-')||i.id==='t-say')was[i.id]=i.type==='checkbox'?i.checked:i.value});
+document.querySelectorAll('#view input[id]:not([type=file]),#view textarea[id]').forEach(i=>{if(!i.id.startsWith('t-')||i.id==='t-say')was[i.id]=i.type==='checkbox'?i.checked:i.value});
 const f=document.activeElement;if(f&&f.id&&$('view').contains(f)){hot=f.id;try{at=f.selectionStart}catch{}}
 $('view').replaceChildren(...[...asks(),...views[page]()].flat().filter(Boolean));
 for(const[i,v]of Object.entries(was)){const n=$(i);if(n)n.type==='checkbox'?n.checked=v:n.value=v}
 if(hot&&$(hot)){$(hot).focus();try{$(hot).setSelectionRange(at,at)}catch{}}
 };
-const go=k=>{page=k;draw();document.querySelector('main').scrollTop=0;if(k==='harden'&&!H)load();if(k==='net')loadC();if(k==='start')loadX();if(k==='ext')loadY();if(k==='backup'){loadD();loadV()};if(k!=='pass')leak=null;if(k==='class'){F=null;draw();find()}};
+const go=k=>{page=k;draw();document.querySelector('main').scrollTop=0;if(k==='harden'&&!H)load();if(k==='net')loadC();if(k==='start')loadX();if(k==='ext')loadY();if(k==='tamper')loadT();if(k==='backup'){loadD();loadV()};if(k!=='pass')leak=null;if(k==='class'){F=null;draw();find()}};
 let miss=0,shown='';
 const poll=async()=>{try{const s=await call('/api/state');miss=0;const j=JSON.stringify(s);if(j!==last){last=j;S=JSON.parse(j.replace(/[\u202a-\u202e\u2066-\u2069]/g,'□'));const n=(s.class.asks||[]).map(a=>a.id).join()+(s.class.message||'');if(document.activeElement?.tagName!=='SELECT'&&(page!=='link'&&page!=='pass'||n!==shown))draw();shown=n}}catch{if(++miss>2)gone()}};
-$('ver').replaceChildren('版本 1.6.0',el('br'),txt('結束防護',()=>act('quit','',0)));
+$('ver').replaceChildren('版本 1.7.0',el('br'),'珍奶',el('br'),'哥布林商人工作室',el('br'),txt('結束防護',()=>act('quit','',0)));
 const loop=setInterval(()=>{if(!document.hidden)poll()},1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 poll().then(()=>load());
