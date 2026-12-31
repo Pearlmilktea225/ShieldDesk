@@ -243,6 +243,45 @@ subprocess.run([exe, "-scan", str(target)], timeout=30)
 hit = a.wait(lambda s: [x for x in s["events"] if x["path"] == str(target)], 60)
 result("scan one file", bool(hit) and "沒有發現問題" in hit[0]["title"], hit)
 
+forged = home / "forged.exe"
+shutil.copy(writer, forged)
+made = subprocess.run(["powershell", "-NoProfile", "-Command", f"$c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Microsoft Corporation' -CertStoreLocation Cert:\\CurrentUser\\My; Set-AuthenticodeSignature -FilePath '{forged}' -Certificate $c | Out-Null; Set-Content -Path '{forged}' -Stream Zone.Identifier -Value '[ZoneTransfer]','ZoneId=3'; (Get-AuthenticodeSignature '{forged}').SignerCertificate.Subject"], capture_output=True, text=True).stdout.strip()
+subprocess.run([exe, "-scan", str(forged)], timeout=30)
+hit = a.wait(lambda s: [x for x in s["events"] if x["path"] == str(forged)], 60)
+result("untrusted signature", "Microsoft" in made and bool(hit) and any("無法信任" in x["title"] + x["detail"] for x in hit), [made, hit])
+
+etc = Path(os.environ["SystemRoot"]) / "System32/drivers/etc/hosts"
+etc.write_text(etc.read_text() + "\n# 中文註解\n6.6.6.6 www.facebook.com\n10.1.2.3 keep.example.test\n".encode("utf-8").decode("latin-1"), encoding="latin-1")
+settings = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+subprocess.run(["reg", "add", settings, "/v", "ProxyServer", "/d", "6.6.6.6:8080", "/f"], check=True, capture_output=True)
+subprocess.run(["reg", "add", settings, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "1", "/f"], check=True, capture_output=True)
+subprocess.run(["reg", "add", settings, "/v", "AutoConfigURL", "/d", "http://evil.example/a.pac", "/f"], check=True, capture_output=True)
+subprocess.run(["powershell", "-NoProfile", "-Command", r"$c = New-SelfSignedCertificate -Subject 'CN=Fake Root' -CertStoreLocation Cert:\CurrentUser\My; $k = 'HKCU:\Software\Microsoft\SystemCertificates\Root\Certificates\' + $c.Thumbprint; New-Item $k -Force | Out-Null; $r = $c.RawData; $b = [BitConverter]::GetBytes(32) + [BitConverter]::GetBytes(1) + [BitConverter]::GetBytes($r.Length) + $r; Set-ItemProperty $k -Name Blob -Value ([byte[]]$b) -Type Binary"], check=True)
+kinds = {x["kind"]: x for x in a.api("/api/tamper")}
+told = a.wait(lambda s: {"網站位址被竄改", "代理伺服器被更改", "代理設定被更改", "新增了根憑證"} <= {x["title"] for x in s["events"]}, 40)
+result("notice tampering", {"hosts", "proxy", "script", "root"} <= set(kinds) and bool(told), list(kinds.values()))
+errors = [a.do("untamper", x["id"]) for x in a.api("/api/tamper") if x["name"] != "keep.example.test" and x["kind"] != "note"]
+left = [x["name"] for x in a.api("/api/tamper")]
+content = etc.read_bytes()
+result("undo tampering", not any(errors) and left == ["keep.example.test"] and b"# 6.6.6.6 www.facebook.com" in content and "中文註解".encode() in content, [errors, left, content[-160:]])
+
+letter = b"Authentication-Results: x; spf=fail; dmarc=fail\r\nFrom: \"PayPal\" <a@malware.testcategory.com>\r\nSubject: test\r\nContent-Type: text/html\r\n\r\n<a href='https://malware.testcategory.com/'>paypal.com</a>"
+request = urllib.request.Request(a.base + "/api/letter", letter, {"X-Shield": "1"})
+judged = json.loads(a.web.open(request, timeout=60).read())
+found = {x["name"] for x in judged["list"]}
+result("letter check", {"寄件人名稱和地址不符", "寄件人驗證失敗", "連結文字和實際網站不同", "連結在惡意網站名單上"} <= found, judged)
+
+weak = a.api("/api/harden?fresh=1")
+print("  weak points", {k: weak.get(k) for k in ("rdp", "smb1", "uac", "autologin", "guest")}, flush=True)
+errors = [a.do("fix", k, True) for k in ("smb1", "autologin", "guest")]
+strong = a.api("/api/harden?fresh=1")
+result("fix weak points", not any(errors) and all(k in weak for k in ("rdp", "smb1", "uac", "autologin", "guest")) and all(strong[k] is True for k in ("smb1", "autologin", "guest")), [errors, strong])
+
+e = a.do("report")
+paper = [x for x in (home / "Desktop").glob("資安報告*.html")]
+text = paper[0].read_text(encoding="utf-8") if paper else ""
+result("report", not e and "系統防護" in text and "www.facebook.com" in text and "<script" not in text, [e, len(text)])
+
 stick = home / "stick"
 (stick / "照片").mkdir(parents=True)
 (stick / "照片.exe").write_bytes(b"MZ" + b"\1" * 80)
