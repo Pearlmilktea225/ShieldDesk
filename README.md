@@ -2,6 +2,8 @@
 
 下載：[最新版本](https://github.com/Pearlmilktea225/ShieldDesk/releases/latest)
 
+由哥布林商人工作室開發，簽章製作者為珍奶。
+
 Windows 背景防護程式，附 Android 檢查 App 與 Apple 裝置用的惡意網址過濾描述檔。
 
 ## Windows
@@ -13,11 +15,15 @@ Windows 背景防護程式，附 Android 檢查 App 與 Apple 裝置用的惡意
 - 檢查網址、外洩密碼與目前連線的程式
 - 檢查瀏覽器擴充功能的權限，停用或恢復開機啟動項目
 - 用檔案指紋查詢雲端惡意檔案紀錄，並可從右鍵選單掃描
+- 偵測並還原被竄改的 hosts、代理伺服器與根憑證
+- 檢查簡訊、聊天訊息與 `.eml` 郵件的詐騙特徵
+- 找出遠端桌面、SMB1、自動登入與來賓帳號等弱點
+- 匯出可列印的資安報告
 - 一鍵開啟 Defender、防火牆、受控資料夾存取與惡意網址過濾
 - 自動更新，只安裝通過 Ed25519 簽章的版本
 - 教學模式：同一網路的電腦按下加入後，可以同步教學進度，並在對方允許後協助開啟防護
 
-使用 Go 1.27.5 編譯，可得到和發布檔完全相同的內容：
+使用 Go 1.27.5 編譯，可得到和發布檔簽章前完全相同的內容：
 
 ```
 cd windows
@@ -39,27 +45,37 @@ bash build.sh
 
 ## iPhone、iPad、Mac
 
-安裝 `apple/惡意網址過濾.mobileconfig`，系統會改用 Cloudflare 1.1.1.2 加密 DNS。
+從發布頁安裝已簽章的 `ShieldDesk-DNS.mobileconfig`，系統會改用 Cloudflare 1.1.1.2 加密 DNS。
 
 ## 已知限制
 
 - 每次修改都會在 Windows Server 2025 上自動測試，尚未在各版本 Windows 10 與 11 上完整驗證
-- 執行檔沒有數位簽章，Windows 可能顯示警告
+- 使用自行製作的簽章憑證，不是公開憑證機構核發。Windows 仍可能顯示「不明的發行者」，iPhone 會顯示「未驗證」
 - 不能取代 Microsoft Defender 或其他防毒軟體
 - 教學模式使用 TCP 47810 與 UDP 47811，網路若隔離裝置就無法連線
 
 ## 發布新版本
 
-1. 更新 `windows/main.go` 與 `windows/app.rc` 的版本並編譯
-2. 用離線保存的金鑰執行 `tools/sign`，產生 `release/update.json`
-3. 將 `release/update.json` 推送到 `main`，GitHub Actions 會重新編譯，核對雜湊相同後才發布
+1. 更新 `windows/main.go`、`windows/app.rc` 與 `android/AndroidManifest.xml` 的版本
+2. 執行 `bash tools/release.sh 金鑰資料夾`，編譯並簽署 Windows、Android 與 Apple 的檔案
+3. 將 `release/` 推送到 `main`，GitHub Actions 會重新編譯、附上簽章並核對雜湊，任何一項簽章不符就不會發布
 
-更新金鑰與 Android 簽章金鑰不可放進這個專案。
+簽章與更新用的金鑰不可放進這個專案。
+
+## 確認簽章
+
+| 平台 | 憑證 SHA-256 |
+| --- | --- |
+| Windows、Apple | `4c7c891cb01e3d2914eb70e277e0688c5dbb508545d80975035ecd6981367932` |
+| Android 9 以上 | `9c3b905ca756fae3c53ab6e07cbbc28008c5b4dbc2dc320e566b94bbe318771c` |
+| Android 8 | `6294cc21257931c627166e1013be3d0b3037dd08868de46459863bc65c7c9a79` |
+
+在 Windows 對 `ShieldDesk.exe` 按右鍵，選「內容」的「數位簽章」，可以看到簽署人珍奶。指紋不同就不是這裡發布的檔案。
 
 ## 會連線的服務
 
 - `github.com`：檢查與下載更新
-- `security.cloudflare-dns.com`：查詢網站名稱是否在惡意名單上
+- `security.cloudflare-dns.com`：查詢網站名稱是否在惡意名單上，訊息檢查只送出連結的網站名稱
 - `hash.cymru.com`：只送出下載的程式的 SHA-1 指紋，可以關閉
 - `api.pwnedpasswords.com`：只送出密碼 SHA-1 雜湊的前 5 個字元
 
