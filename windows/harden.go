@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -49,19 +50,26 @@ func readHarden() map[string]any {
 	return out
 }
 
-func filterActive() (bool, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
-	defer cancel()
-	if _, err := net.DefaultResolver.LookupHost(ctx, "one.one.one.one"); err != nil {
-		return false, false
+func dnsAddress(name string) (string, bool) {
+	var r *syscall.DNSRecord
+	if syscall.DnsQuery(name, syscall.DNS_TYPE_A, 0x8, nil, &r, nil) != nil || r == nil {
+		return "", false
 	}
-	ips, _ := net.DefaultResolver.LookupHost(ctx, "malware.testcategory.com")
-	for _, ip := range ips {
-		if ip == "0.0.0.0" || ip == "::" {
-			return true, true
+	defer syscall.DnsRecordListFree(r, 1)
+	for x := r; x != nil; x = x.Next {
+		if x.Type == syscall.DNS_TYPE_A && x.Length >= 4 {
+			return net.IPv4(x.Data[0], x.Data[1], x.Data[2], x.Data[3]).String(), true
 		}
 	}
-	return false, true
+	return "", false
+}
+
+func filterActive() (bool, bool) {
+	if _, ok := dnsAddress("one.one.one.one"); !ok {
+		return false, false
+	}
+	ip, ok := dnsAddress("malware.testcategory.com")
+	return ok && ip == "0.0.0.0", true
 }
 
 func quote(s string) string {

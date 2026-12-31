@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"errors"
 	"flag"
 	"io"
 	"net"
@@ -244,7 +245,9 @@ func (s *server) do(act, id string, on bool) error {
 	case "firewall":
 		return g.firewall(id, on)
 	case "autostart":
-		setAutostart(on)
+		if !setAutostart(on) || autostart() != on {
+			return errors.New("無法更改開機設定，可能被防毒軟體或管理員原則擋下")
+		}
 	case "scan":
 		go g.scanAll()
 	case "drill":

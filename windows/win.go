@@ -211,6 +211,9 @@ func regValues(root syscall.Handle, key string) map[string]string {
 		name, data := make([]uint16, 16384), make([]uint16, 16384)
 		nn, nd := uint32(len(name)), uint32(len(data)*2)
 		r, _, _ := pEnumValue.Call(uintptr(h), uintptr(i), uintptr(unsafe.Pointer(&name[0])), uintptr(unsafe.Pointer(&nn)), 0, 0, uintptr(unsafe.Pointer(&data[0])), uintptr(unsafe.Pointer(&nd)))
+		if r == 234 {
+			continue
+		}
 		if r != 0 {
 			return out
 		}
@@ -243,8 +246,13 @@ func startupItems() map[string]string {
 }
 
 func autostart() bool {
-	_, ok := regValues(syscall.HKEY_CURRENT_USER, runKey)["ShieldDesk"]
-	return ok
+	var h syscall.Handle
+	if syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, w(runKey), 0, syscall.KEY_READ, &h) != nil {
+		return false
+	}
+	defer syscall.RegCloseKey(h)
+	var kind, size uint32
+	return syscall.RegQueryValueEx(h, w("ShieldDesk"), nil, &kind, nil, &size) == nil && size > 2
 }
 
 func setAutostart(on bool) bool {
